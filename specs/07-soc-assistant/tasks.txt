@@ -5,7 +5,7 @@ FEATURE 07 — TASKS (small commits on feat/07-soc-assistant). Status: [ ] todo 
         + NEXT_PUBLIC_SOC_API_URL names in .env.example; doc check noted. Verify: tsc, build, smoke.
 [x] T2  lib/soc-api: types, client (error mapping), sse parser, citations, alert-id validation
         + node --test unit tests. Verify: unit tests pass.
-[ ] T3  shadcn Sheet (doc check), launcher (lazy panel), account bar (signed-out / signed-in /
+[x] T3  shadcn Sheet (doc check), launcher (lazy panel), account bar (signed-out / signed-in /
         role from /me). Verify: tsc, build, smoke 22/22, manual look in dev.
 [ ] T4  Ask tab: status, final answer, citation links, unverified web sources, decline verbatim,
         conversation_id follow-ups, Stop, New conversation.
@@ -29,3 +29,4 @@ DOC CHECKS (N7)
 - T1 Auth0 logout GET /v2/logout?client_id&returnTo, returnTo in Allowed Logout URLs (Context7 /websites/auth0 →
   "Authentication API → Logout"); OpenID end_session_endpoint used first when the issuer publishes it.
 - T2 SSE format: WHATWG HTML "Server-sent events" (event:/data:, blank-line separated); gateway shapes copied from ../soc-worker api_gateway/app.py + soc_shared models (read-only).
+- T3 shadcn Sheet: Context7 /shadcn-ui/ui ("npx shadcn@latest add sheet", SheetContent side, Title/Description). The CLI wrote a bare `import { cn } from "cn"` and installed an unrelated npm package "cn" — reverted; import points at @/lib/utils.
