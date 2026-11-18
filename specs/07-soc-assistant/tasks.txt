@@ -1,0 +1,25 @@
+FEATURE 07 — TASKS (small commits on feat/07-soc-assistant). Status: [ ] todo  [x] done
+
+[x] T0  spec.txt, plan.txt, tasks.txt                                     -> STOP for "approved"
+[ ] T1  Auth: audience on /authorize, signOut() via Auth0 /v2/logout, NEXT_PUBLIC_KSOR_OAUTH_AUDIENCE
+        + NEXT_PUBLIC_SOC_API_URL names in .env.example; doc check noted. Verify: tsc, build, smoke.
+[ ] T2  lib/soc-api: types, client (error mapping), sse parser, citations, alert-id validation
+        + node --test unit tests. Verify: unit tests pass.
+[ ] T3  shadcn Sheet (doc check), launcher (lazy panel), account bar (signed-out / signed-in /
+        role from /me). Verify: tsc, build, smoke 22/22, manual look in dev.
+[ ] T4  Ask tab: status, final answer, citation links, unverified web sources, decline verbatim,
+        conversation_id follow-ups, Stop, New conversation.
+[ ] T5  Triage tab: id validation, context, long-running progress + Cancel, note view, decisions.
+[ ] T6  Error states (401/402/403/429/5xx/network/not-configured) + a11y pass (keyboard, focus,
+        ARIA, reduced motion) + light/dark + mobile.
+[ ] T7  Fixtures (SSE + JSON from the gateway source) + tests/assistant Playwright (mocked) + CI job.
+[ ] T8  Lighthouse (home >= 90, median of 3) + VERIFY.md (screenshots, how to run locally, CORS origin
+        http://localhost:3000, Auth0 dashboard settings) -> push + PR ready for review.
+[ ] T9  (optional, only after "haan") one real /ask (+ /triage if approved) on the local backend,
+        output pasted into VERIFY.md.
+
+OWNER ACTIONS (needed before the real-login check in T8/T9)
+- Auth0: SPA application; callback/logout/web-origin URLs for localhost:3000 and the Vercel site;
+  authorize it for API https://soc-worker-api; post-login Action adding https://soc-worker/roles.
+- soc-worker: add http://localhost:3000 to CORS_ORIGINS.
+- Handbook .env: the five public NEXT_PUBLIC_* values (names listed in plan.txt).
