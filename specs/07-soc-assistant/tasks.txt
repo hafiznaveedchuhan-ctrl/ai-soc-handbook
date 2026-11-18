@@ -7,7 +7,7 @@ FEATURE 07 — TASKS (small commits on feat/07-soc-assistant). Status: [ ] todo 
         + node --test unit tests. Verify: unit tests pass.
 [x] T3  shadcn Sheet (doc check), launcher (lazy panel), account bar (signed-out / signed-in /
         role from /me). Verify: tsc, build, smoke 22/22, manual look in dev.
-[ ] T4  Ask tab: status, final answer, citation links, unverified web sources, decline verbatim,
+[x] T4  Ask tab: status, final answer, citation links, unverified web sources, decline verbatim,
         conversation_id follow-ups, Stop, New conversation.
 [ ] T5  Triage tab: id validation, context, long-running progress + Cancel, note view, decisions.
 [ ] T6  Error states (401/402/403/429/5xx/network/not-configured) + a11y pass (keyboard, focus,
