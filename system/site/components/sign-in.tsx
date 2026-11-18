@@ -26,8 +26,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { authConfig } from "@/lib/auth/config";
-import { beginSignIn } from "@/lib/auth/flow";
-import { clearSession, readSession, type Session } from "@/lib/auth/session";
+import { beginSignIn, signOut } from "@/lib/auth/flow";
+import { readSession, type Session } from "@/lib/auth/session";
 
 function SignInNotConnected(): React.ReactElement {
   return (
@@ -106,8 +106,8 @@ export function SignIn(): React.ReactElement | null {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={() => {
-            clearSession();
             setSession(null);
+            void signOut(window.location.origin + window.location.pathname);
           }}
         >
           <LogOut className="size-4" aria-hidden />

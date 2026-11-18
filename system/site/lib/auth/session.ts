@@ -20,9 +20,10 @@ export interface Session {
   readonly name: string | null;
   readonly email: string | null;
   /**
-   * The issuer's access token. Held because a session without one is not a
-   * session — NOT because anything here calls an API with it yet. No audience
-   * is requested, so it is the issuer's own token and the door would refuse it.
+   * The access token. When NEXT_PUBLIC_KSOR_OAUTH_AUDIENCE is set it is issued
+   * for that API, and the SOC assistant sends it as a Bearer token to the
+   * soc-worker gateway, which verifies it. Without an audience it is the
+   * issuer's own token and only names the reader.
    */
   readonly accessToken: string;
   /** Epoch milliseconds. A session past this is treated as absent. */

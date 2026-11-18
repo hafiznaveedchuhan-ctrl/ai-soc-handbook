@@ -1,7 +1,7 @@
 FEATURE 07 — TASKS (small commits on feat/07-soc-assistant). Status: [ ] todo  [x] done
 
 [x] T0  spec.txt, plan.txt, tasks.txt                                     -> STOP for "approved"
-[ ] T1  Auth: audience on /authorize, signOut() via Auth0 /v2/logout, NEXT_PUBLIC_KSOR_OAUTH_AUDIENCE
+[x] T1  Auth: audience on /authorize, signOut() via Auth0 /v2/logout, NEXT_PUBLIC_KSOR_OAUTH_AUDIENCE
         + NEXT_PUBLIC_SOC_API_URL names in .env.example; doc check noted. Verify: tsc, build, smoke.
 [ ] T2  lib/soc-api: types, client (error mapping), sse parser, citations, alert-id validation
         + node --test unit tests. Verify: unit tests pass.
@@ -23,3 +23,8 @@ OWNER ACTIONS (needed before the real-login check in T8/T9)
   authorize it for API https://soc-worker-api; post-login Action adding https://soc-worker/roles.
 - soc-worker: add http://localhost:3000 to CORS_ORIGINS.
 - Handbook .env: the five public NEXT_PUBLIC_* values (names listed in plan.txt).
+
+DOC CHECKS (N7)
+- T1 Auth0 /authorize `audience` (Context7 /websites/auth0 → "Authorization Code Flow with PKCE → GET /authorize").
+- T1 Auth0 logout GET /v2/logout?client_id&returnTo, returnTo in Allowed Logout URLs (Context7 /websites/auth0 →
+  "Authentication API → Logout"); OpenID end_session_endpoint used first when the issuer publishes it.

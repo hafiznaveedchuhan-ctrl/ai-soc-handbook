@@ -8,7 +8,7 @@
 import { authConfig, OAUTH_SCOPE, type AuthConfig } from "./config";
 import { discover } from "./discovery";
 import { createPkcePair, createState } from "./pkce";
-import { writeSession, type Session } from "./session";
+import { clearSession, writeSession, type Session } from "./session";
 
 /**
  * The verifier and state, held across the redirect.
@@ -45,6 +45,7 @@ export async function beginSignIn(returnTo: string): Promise<void> {
   url.searchParams.set("client_id", config.clientId);
   url.searchParams.set("redirect_uri", config.redirectUri);
   url.searchParams.set("scope", OAUTH_SCOPE);
+  if (config.audience !== null) url.searchParams.set("audience", config.audience);
   url.searchParams.set("state", state);
   url.searchParams.set("code_challenge", challenge);
   url.searchParams.set("code_challenge_method", "S256");
@@ -155,4 +156,32 @@ export async function completeSignIn(params: URLSearchParams): Promise<CallbackR
   };
   writeSession(session);
   return { ok: true, returnTo: pending.returnTo };
+}
+
+/**
+ * Forget the session here AND end it at the issuer, then come back to `returnTo`.
+ *
+ * Clearing only this tab would leave the issuer's own session alive, so the
+ * next "Sign in" would return silently as the same person — wrong on a shared
+ * analyst machine. OpenID RP-initiated logout is used when the provider
+ * publishes `end_session_endpoint`; otherwise Auth0's `/v2/logout`
+ * (`client_id` + `returnTo`; returnTo must be in the application's Allowed
+ * Logout URLs — Auth0 docs: Authentication API → Logout).
+ */
+export async function signOut(returnTo: string): Promise<void> {
+  clearSession();
+  const config: AuthConfig | null = authConfig;
+  if (config === null) return;
+  const endpoints = await discover(config.issuer);
+  if (endpoints?.end_session_endpoint !== undefined) {
+    const url = new URL(endpoints.end_session_endpoint);
+    url.searchParams.set("client_id", config.clientId);
+    url.searchParams.set("post_logout_redirect_uri", returnTo);
+    window.location.assign(url.toString());
+    return;
+  }
+  const url = new URL("v2/logout", config.issuer.endsWith("/") ? config.issuer : `${config.issuer}/`);
+  url.searchParams.set("client_id", config.clientId);
+  url.searchParams.set("returnTo", returnTo);
+  window.location.assign(url.toString());
 }
