@@ -8,7 +8,7 @@
  */
 
 import { LogIn, LogOut, ShieldCheck } from "lucide-react";
-import { useId, useState, type ReactElement } from "react";
+import { useId, useState, type ReactElement, type RefObject } from "react";
 
 import { AskTab } from "@/components/assistant/ask-tab";
 import {
@@ -32,9 +32,12 @@ type TabId = "ask" | "triage";
 export default function AssistantPanel({
   open,
   onOpenChange,
+  returnFocusTo,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The launcher lives outside the dialog, so Radix cannot return focus to it on its own. */
+  returnFocusTo?: RefObject<HTMLElement | null>;
 }): ReactElement {
   const { session, ready } = useSession();
   const me = useMe(session);
@@ -44,6 +47,12 @@ export default function AssistantPanel({
       <SheetContent
         side="right"
         data-testid="assistant-panel"
+        onCloseAutoFocus={(event) => {
+          if (returnFocusTo?.current) {
+            event.preventDefault();
+            returnFocusTo.current.focus();
+          }
+        }}
         className="flex h-dvh w-full flex-col gap-0 p-0 motion-reduce:animate-none sm:max-w-md"
       >
         <SheetHeader className="border-b px-4 pt-4 pb-3 pr-12">

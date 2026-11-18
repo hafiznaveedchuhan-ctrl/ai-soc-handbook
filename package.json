@@ -16,7 +16,8 @@
     "ingest": "ksor ingest --instance instance.md --flip",
     "gc": "ksor gc --instance instance.md",
     "smoke": "playwright test -c tests/smoke",
-    "test:unit": "node --test \"tests/unit/*.test.ts\""
+    "test:unit": "node --test \"tests/unit/*.test.ts\"",
+    "test:assistant": "playwright test -c tests/assistant"
   },
   "dependencies": {
     "@panaversity/ksor": "0.0.61"

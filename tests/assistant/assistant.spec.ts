@@ -1,0 +1,266 @@
+// SOC Analyst Assistant — mocked e2e (Feature 07). See playwright.config.ts.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import { expect, test, type Page, type Route } from "@playwright/test";
+
+import { API, AUTH, ORIGIN } from "./playwright.config";
+
+const FIX = path.join(import.meta.dirname, "fixtures");
+const fixture = (name: string): string => readFileSync(path.join(FIX, name), "utf8");
+const DOC = "/docs/windows-events/event-4625/";
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "Authorization, Content-Type",
+  "access-control-allow-methods": "GET, POST",
+};
+
+interface Captured {
+  readonly method: string;
+  readonly path: string;
+  readonly body: unknown;
+  readonly auth: string | null;
+}
+
+type Handler = (route: Route, path: string, body: unknown) => Promise<void> | void;
+
+/** Mock the gateway. Default answers: /me analyst, /ask final, /triage note, decisions echo. */
+async function mockApi(page: Page, overrides: Record<string, Handler> = {}): Promise<Captured[]> {
+  const calls: Captured[] = [];
+  await page.route(`${API}/**`, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    const p = new URL(req.url()).pathname;
+    const raw = req.postData();
+    const body: unknown = raw ? JSON.parse(raw) : null;
+    calls.push({ method: req.method(), path: p, body, auth: req.headers()["authorization"] ?? null });
+    const key = Object.keys(overrides).find((k) => p === k || (k.endsWith("*") && p.startsWith(k.slice(0, -1))));
+    if (key !== undefined) return overrides[key]!(route, p, body);
+    if (p === "/me") return route.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: fixture("me-analyst.json") });
+    if (p === "/ask") return route.fulfill({ status: 200, headers: CORS, contentType: "text/event-stream", body: fixture("ask-final.sse") });
+    if (p.startsWith("/triage/")) return route.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: fixture("triage-ev-a001.json") });
+    const m = /^\/notes\/(\d+)\/decision$/.exec(p);
+    if (m) {
+      const action = (body as { action: string }).action;
+      return route.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ decision_id: 9, note_id: Number(m[1]), action, decided_by: "auth0|test-analyst" }) });
+    }
+    return route.fulfill({ status: 404, headers: CORS, contentType: "application/json", body: '{"detail":"not found"}' });
+  });
+  return calls;
+}
+
+const status = (code: number, detail: string): Handler => (route) =>
+  route.fulfill({ status: code, headers: CORS, contentType: "application/json", body: JSON.stringify({ detail }) });
+
+async function signIn(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    sessionStorage.setItem(
+      "ksor.session",
+      JSON.stringify({ subject: "auth0|test-analyst", name: "Test Analyst", email: "analyst@example.test", accessToken: "test-access-token", expiresAt: Date.now() + 3_600_000 }),
+    );
+  });
+}
+
+async function openPanel(page: Page): Promise<void> {
+  await page.getByTestId("assistant-launcher").click();
+  await expect(page.getByTestId("assistant-panel")).toBeVisible();
+}
+
+test("the panel is not loaded until the launcher is used", async ({ page }) => {
+  const calls = await mockApi(page);
+  await page.goto(DOC);
+  await expect(page.getByTestId("assistant-launcher")).toBeVisible();
+  await expect(page.getByTestId("assistant-panel")).toHaveCount(0);
+  expect(calls).toHaveLength(0);
+});
+
+test("signed out: sign-in state, and the Auth0 round trip returns to the same page", async ({ page }) => {
+  await mockApi(page);
+  let authorizeUrl: URL | null = null;
+  await page.route(`${AUTH}/.well-known/oauth-authorization-server`, (r) => r.fulfill({ status: 404, headers: CORS, body: "" }));
+  await page.route(`${AUTH}/.well-known/openid-configuration`, (r) =>
+    r.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ issuer: `${AUTH}/`, authorization_endpoint: `${AUTH}/authorize`, token_endpoint: `${AUTH}/oauth/token` }) }),
+  );
+  await page.route(`${AUTH}/authorize**`, (r) => {
+    authorizeUrl = new URL(r.request().url());
+    const back = new URL(`${ORIGIN}/auth/callback/`);
+    back.searchParams.set("code", "test-code");
+    back.searchParams.set("state", authorizeUrl.searchParams.get("state") ?? "");
+    return r.fulfill({ status: 302, headers: { location: back.toString() } });
+  });
+  const idToken = ["e30", Buffer.from(JSON.stringify({ sub: "auth0|test-analyst", email: "analyst@example.test" })).toString("base64url"), "sig"].join(".");
+  await page.route(`${AUTH}/oauth/token`, (r) =>
+    r.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ access_token: "test-access-token", id_token: idToken, expires_in: 3600 }) }),
+  );
+
+  await page.goto(DOC);
+  await openPanel(page);
+  await expect(page.getByText("Sign in to ask the SOC assistant")).toBeVisible();
+  const toAuth0 = page.waitForRequest((r) => r.url().startsWith(`${AUTH}/authorize`));
+  await page.getByTestId("assistant-panel").getByRole("button", { name: "Sign in" }).click();
+  await toAuth0;
+  await page.waitForURL("**/auth/callback/**");
+  await page.waitForURL((url) => url.pathname === DOC);
+  const u = authorizeUrl as URL | null;
+  expect(u?.searchParams.get("audience")).toBe("https://soc-worker-api");
+  expect(u?.searchParams.get("client_id")).toBe("test-spa-client");
+  expect(u?.searchParams.get("code_challenge_method")).toBe("S256");
+  expect(u?.searchParams.get("response_type")).toBe("code");
+
+  await openPanel(page);
+  await expect(page.getByTestId("assistant-account")).toContainText("analyst@example.test");
+  await expect(page.getByTestId("assistant-role")).toHaveText("analyst");
+});
+
+test("Ask: streamed answer with clickable citations, unverified web source, follow-up keeps the conversation", async ({ page }) => {
+  await signIn(page);
+  const calls = await mockApi(page);
+  await page.goto(DOC);
+  await openPanel(page);
+  const input = page.getByLabel("Your question");
+  await input.fill("What does 0xC000006A mean?");
+  await input.press("Enter");
+  const answer = page.getByTestId("ask-answer").first();
+  await expect(answer).toContainText("misspelled or bad password");
+  const cite = answer.getByTestId("ask-citation").first();
+  await expect(cite).toHaveAttribute("href", "/docs/windows-events/event-4625/");
+  await expect(answer).toContainText("unverified web source");
+
+  await input.fill("And for a service account?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByTestId("ask-answer")).toHaveCount(2);
+  const asks = calls.filter((c) => c.path === "/ask");
+  expect(asks[0]?.body).toEqual({ question: "What does 0xC000006A mean?" });
+  expect(asks[1]?.body).toEqual({ question: "And for a service account?", conversation_id: "conv-test-1" });
+  expect(asks[0]?.auth).toBe("Bearer test-access-token");
+
+  await cite.click();
+  await expect(page).toHaveURL(/\/docs\/windows-events\/event-4625\/$/);
+});
+
+test("Ask: the out-of-scope decline is shown exactly as sent", async ({ page }) => {
+  await signIn(page);
+  await mockApi(page, {
+    "/ask": (r) => r.fulfill({ status: 200, headers: CORS, contentType: "text/event-stream", body: fixture("ask-decline.sse") }),
+  });
+  await page.goto(DOC);
+  await openPanel(page);
+  await page.getByLabel("Your question").fill("Write me a poem");
+  await page.getByLabel("Your question").press("Enter");
+  await expect(page.getByTestId("ask-answer")).toHaveText(
+    "This is a SOC Analyst Lab. Please ask only cybersecurity-related questions. JazakAllah.",
+  );
+});
+
+test("Triage: id validation, note, and all three human decisions", async ({ page }) => {
+  await signIn(page);
+  const calls = await mockApi(page);
+  await page.goto(DOC);
+  await openPanel(page);
+  await page.getByRole("tab", { name: "Triage" }).click();
+  const id = page.getByLabel("Alert id");
+  await id.fill("EV-A099");
+  await expect(page.getByText("Use an id from EV-A001 to EV-A040.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run triage" })).toBeDisabled();
+  await id.fill("ev-a001");
+  await page.getByLabel("Analyst context").fill("user is on leave");
+  await page.getByRole("button", { name: "Run triage" }).click();
+  const note = page.getByTestId("triage-note");
+  await expect(note).toContainText("Triage note #42");
+  await expect(note).toContainText("Needs more information");
+  await expect(note).toContainText("Final decision: human analyst");
+  expect(calls.find((c) => c.path === "/triage/EV-A001")?.body).toEqual({ analyst_context: "user is on leave", approve_escalation_ticket: false });
+
+  await note.getByRole("button", { name: "Change" }).click();
+  await expect(note.getByRole("button", { name: "Submit change" })).toBeDisabled();
+  await note.getByLabel("What should change? (required)").fill("Source is our VPN");
+  await note.getByRole("button", { name: "Submit change" }).click();
+  await expect(page.getByTestId("triage-decision")).toContainText("Recorded: change");
+  expect(calls.find((c) => c.path === "/notes/42/decision")?.body).toEqual({ action: "change", comment: "Source is our VPN" });
+});
+
+for (const action of ["Approve", "Escalate"] as const) {
+  test(`Triage: ${action} records the decision`, async ({ page }) => {
+    await signIn(page);
+    const calls = await mockApi(page);
+    await page.goto(DOC);
+    await openPanel(page);
+    await page.getByRole("tab", { name: "Triage" }).click();
+    await page.getByLabel("Alert id").fill("EV-A001");
+    await page.getByRole("button", { name: "Run triage" }).click();
+    await page.getByTestId("triage-note").getByRole("button", { name: action }).click();
+    await expect(page.getByTestId("triage-decision")).toContainText(`Recorded: ${action.toLowerCase()}`);
+    expect(calls.filter((c) => c.path === "/notes/42/decision").map((c) => c.body)).toEqual([{ action: action.toLowerCase() }]);
+  });
+}
+
+const ERRORS: { name: string; on: string; handler: Handler; kind: string; text: RegExp }[] = [
+  { name: "403 no role", on: "/me", handler: status(403, "no soc-worker role assigned"), kind: "forbidden", text: /no SOC role yet/ },
+  { name: "401 expired", on: "/ask", handler: status(401, "invalid token"), kind: "unauthorized", text: /sign in again/i },
+  { name: "402 budget", on: "/ask", handler: status(402, "LLM budget reached ($5.00)"), kind: "budget", text: /budget has been reached/ },
+  { name: "429 rate limit", on: "/ask", handler: status(429, "rate limit"), kind: "rate_limited", text: /wait a minute/ },
+  { name: "5xx", on: "/ask", handler: status(503, "upstream"), kind: "server", text: /had a problem/ },
+  { name: "network", on: "/ask", handler: (r) => r.abort("internetdisconnected"), kind: "network", text: /Cannot reach the assistant/ },
+];
+
+for (const e of ERRORS) {
+  test(`error state: ${e.name}`, async ({ page }) => {
+    await signIn(page);
+    await mockApi(page, { [e.on]: e.handler });
+    await page.goto(DOC);
+    await openPanel(page);
+    if (e.on === "/ask") {
+      await page.getByLabel("Your question").fill("What is 4625?");
+      await page.getByLabel("Your question").press("Enter");
+    }
+    const alert = page.locator(`[data-error-kind="${e.kind}"]`);
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText(e.text);
+    if (e.kind === "unauthorized") await expect(alert.getByRole("button", { name: "Sign in again" })).toBeVisible();
+    if (["rate_limited", "server", "network"].includes(e.kind)) await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+}
+
+test("keyboard only: open, focus is inside the dialog, Esc closes and returns focus", async ({ page }) => {
+  await signIn(page);
+  await mockApi(page);
+  await page.goto(DOC);
+  await page.getByTestId("assistant-launcher").focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "SOC Analyst Assistant" });
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+  await page.getByRole("tab", { name: "Ask" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Triage" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("assistant-launcher")).toBeFocused();
+});
+
+test.describe("mobile", () => {
+  // A phone has no reserved scrollbar gutter; emulate one rather than shrinking a desktop window.
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+test("mobile: the panel fills the screen", async ({ page }) => {
+  await signIn(page);
+  await mockApi(page);
+  await page.goto(DOC);
+  await openPanel(page);
+  const box = await page.getByTestId("assistant-panel").boundingBox();
+  const viewport = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(box?.width).toBeGreaterThanOrEqual(viewport - 1);
+});
+});
+
+test("light and dark: the panel follows the site theme", async ({ page }) => {
+  await mockApi(page);
+  const bg = async (theme: string): Promise<string> => {
+    await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
+    await page.goto(DOC);
+    await openPanel(page);
+    return page.getByTestId("assistant-panel").evaluate((el) => getComputedStyle(el).backgroundColor);
+  };
+  const dark = await bg("dark");
+  const light = await bg("light");
+  expect(dark).not.toBe(light);
+});

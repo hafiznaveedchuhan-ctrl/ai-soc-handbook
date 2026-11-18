@@ -9,7 +9,7 @@
  */
 
 import { MessageSquareText } from "lucide-react";
-import { lazy, Suspense, useState, type ReactElement } from "react";
+import { lazy, Suspense, useRef, useState, type ReactElement } from "react";
 
 const AssistantPanel = lazy(() => import("@/components/assistant/panel"));
 
@@ -18,10 +18,12 @@ export function AssistantLauncher(): ReactElement {
   // Mount the panel only after the first open; keep it mounted afterwards so a
   // conversation survives closing and reopening the panel.
   const [loaded, setLoaded] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   return (
     <>
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => {
           setLoaded(true);
@@ -38,7 +40,7 @@ export function AssistantLauncher(): ReactElement {
       </button>
       {loaded ? (
         <Suspense fallback={null}>
-          <AssistantPanel open={open} onOpenChange={setOpen} />
+          <AssistantPanel open={open} onOpenChange={setOpen} returnFocusTo={buttonRef} />
         </Suspense>
       ) : null}
     </>

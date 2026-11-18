@@ -10,9 +10,9 @@ FEATURE 07 — TASKS (small commits on feat/07-soc-assistant). Status: [ ] todo 
 [x] T4  Ask tab: status, final answer, citation links, unverified web sources, decline verbatim,
         conversation_id follow-ups, Stop, New conversation.
 [x] T5  Triage tab: id validation, context, long-running progress + Cancel, note view, decisions.
-[ ] T6  Error states (401/402/403/429/5xx/network/not-configured) + a11y pass (keyboard, focus,
+[x] T6  Error states (401/402/403/429/5xx/network/not-configured) + a11y pass (keyboard, focus,
         ARIA, reduced motion) + light/dark + mobile.
-[ ] T7  Fixtures (SSE + JSON from the gateway source) + tests/assistant Playwright (mocked) + CI job.
+[x] T7  Fixtures (SSE + JSON from the gateway source) + tests/assistant Playwright (mocked) + CI job.
 [ ] T8  Lighthouse (home >= 90, median of 3) + VERIFY.md (screenshots, how to run locally, CORS origin
         http://localhost:3000, Auth0 dashboard settings) -> push + PR ready for review.
 [ ] T9  (optional, only after "haan") one real /ask (+ /triage if approved) on the local backend,
@@ -30,3 +30,4 @@ DOC CHECKS (N7)
   "Authentication API → Logout"); OpenID end_session_endpoint used first when the issuer publishes it.
 - T2 SSE format: WHATWG HTML "Server-sent events" (event:/data:, blank-line separated); gateway shapes copied from ../soc-worker api_gateway/app.py + soc_shared models (read-only).
 - T3 shadcn Sheet: Context7 /shadcn-ui/ui ("npx shadcn@latest add sheet", SheetContent side, Title/Description). The CLI wrote a bare `import { cn } from "cn"` and installed an unrelated npm package "cn" — reverted; import points at @/lib/utils.
+- T7 Playwright route/fulfill + addInitScript + waitForRequest: Playwright 1.64 API as already used in tests/smoke; focus bug found by the keyboard test (launcher outside the Radix dialog) fixed with onCloseAutoFocus.
