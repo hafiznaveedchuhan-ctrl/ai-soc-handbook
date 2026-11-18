@@ -9,7 +9,7 @@ FEATURE 07 — TASKS (small commits on feat/07-soc-assistant). Status: [ ] todo 
         role from /me). Verify: tsc, build, smoke 22/22, manual look in dev.
 [x] T4  Ask tab: status, final answer, citation links, unverified web sources, decline verbatim,
         conversation_id follow-ups, Stop, New conversation.
-[ ] T5  Triage tab: id validation, context, long-running progress + Cancel, note view, decisions.
+[x] T5  Triage tab: id validation, context, long-running progress + Cancel, note view, decisions.
 [ ] T6  Error states (401/402/403/429/5xx/network/not-configured) + a11y pass (keyboard, focus,
         ARIA, reduced motion) + light/dark + mobile.
 [ ] T7  Fixtures (SSE + JSON from the gateway source) + tests/assistant Playwright (mocked) + CI job.
