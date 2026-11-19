@@ -3,7 +3,7 @@
 Protocol: `.claude/rules/session-protocol.md`. Plan of record: `specs/00-final-plan.txt` (v6).
 Never delete history; append a new session block; keep the Current state table current.
 
-> **NEW SESSION? Read "HANDOFF — SESSION 5 (Feature 07)" directly below first. The older "HANDOFF — FINAL" (session 4) under it is history.**
+> **NEW SESSION? Read "Session 6 — END block" at the BOTTOM first (both Session-5 bugs fixed, PR #30), then "HANDOFF — SESSION 5" below for background.**
 
 ## HANDOFF — SESSION 5 (Feature 07: SOC Analyst Assistant + Auth0) — 2026-11-19
 
@@ -562,3 +562,54 @@ Start the AI-workers project; connect it to this record's MCP door (local first:
 - Naveed's actions: start soc-worker with the Auth0/CORS settings in §6.2; decide on deleting the old Auth0 API;
   rotate the OpenAI/Anthropic keys pasted in chat earlier.
 
+
+## Session 6 — END block (2026-11-19)
+**Last updated:** 2026-11-19 ~06:55Z, session 6.
+
+### Done this session
+- Reproduced bug "Sign-in did not complete" in the debug Chrome (CDP, read-only watcher):
+  one tab `access_denied` / "User did not authorize the request" (consent not accepted); one tab
+  "Sign-in could not be verified" = state mismatch (code returned, state not the stored one).
+  Cause: one pending-state slot per tab; a 2nd Sign in (double click / back + Sign in) overwrote it.
+  NOTE: after the first failure it did NOT recur in 3 instrumented runs — cause is the most likely one, not caught live.
+- Bug "no Account created": Auth0 signs a new user straight in; sign-up from the Auth0 page's own
+  "Sign up" link gives the site no signal.
+- Code (branch `fix/07-auth-bugs`, PR #30): `eed08f6` (pending keyed by state, last 5; 3s double-click
+  guard + disabled button; pending cleared on every outcome; clear `access_denied` text; "Sign in again"
+  on callback error; one-time "Account created — You are signed in as …" notice), `c52eb36` (navbar
+  **Create account** button → Auth0 sign-up form directly). Files: `system/site/lib/auth/{flow,session}.ts`,
+  `components/sign-in.tsx`, `app/auth/callback/page.tsx`, `tests/assistant/assistant.spec.ts`.
+- Tests: `npm run test:assistant` 25 passed / 1 skipped (7 new); `npm run test:unit` 11/11; tsc clean.
+  (Run in a scratch git worktree so Naveed's `npm run dev` was not disturbed.)
+- Auth0 (owner approved, done by Claude via dashboard):
+  - Action `add-soc-roles` deployed with `api.idToken.setCustomClaim("https://soc-worker/first_login", event.stats.logins_count === 1)`.
+  - Tenant Friendly Name = "SOC Triage Handbook", Logo URL = https://ai-soc-handbook.vercel.app/icon.png
+    (sign-up page now reads "Sign Up to SOC Triage Handbook", with the logo).
+
+### Current state (features)
+| Feature | State |
+|---|---|
+| 01–06 | done (see HANDOFF — FINAL) |
+| 07 SOC Assistant + Auth0 | ~85%: both reported bugs fixed in PR #30 (open); soc-worker not yet run end-to-end |
+
+### Decisions taken
+- Sign-up stays on the Auth0 hosted page (passwords only in Auth0, hashed; admin sees users, never passwords).
+- New-account signal = id_token claim `https://soc-worker/first_login` (fallback: Create account flow).
+
+### Errors hit + fixes
+- Claude Code auto-mode blocked the first Auth0 Action edit; done after Naveed's explicit "2 ap khud kro".
+
+### Pending / blocked
+- PR #30: Naveed merges.
+- Live check by Naveed: navbar Create account with a NEW email → "Account created" notice.
+- Optional: rename the Auth0 Application "ai-soc-handbook" (sign-up page says "continue to ai-soc-handbook").
+- Remaining Feature 07 items: HANDOFF — SESSION 5 §6 items 2–6.
+
+### TODO-VERIFY
+- `first_login` true on a REAL first sign-up (claim seen only in mocked tests so far).
+
+### Exact next step
+Naveed tests sign-up live → merge PR #30 → soc-worker local end-to-end (§6.2).
+
+### Naveed's manual actions needed
+- Test sign-up with a new email; merge PR #30; start soc-worker; rotate keys pasted in chat earlier.
