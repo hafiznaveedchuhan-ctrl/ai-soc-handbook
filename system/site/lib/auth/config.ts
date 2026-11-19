@@ -33,11 +33,19 @@ export interface AuthConfig {
    * the URI and not the guess that built it.
    */
   readonly redirectUri: string;
+  /**
+   * The API this sign-in is FOR (OAuth `audience`). Optional. With it, Auth0
+   * issues an access token for that API (the soc-worker gateway verifies it);
+   * without it the token is the issuer's own and only names the reader.
+   * Auth0 docs: "Authorization Code Flow with PKCE → GET /authorize" (audience).
+   */
+  readonly audience: string | null;
 }
 
 const issuer = process.env["NEXT_PUBLIC_KSOR_SSO_URL"]?.trim() ?? "";
 const clientId = process.env["NEXT_PUBLIC_KSOR_OAUTH_CLIENT_ID"]?.trim() ?? "";
 const redirectUri = process.env["NEXT_PUBLIC_KSOR_OAUTH_REDIRECT_URI"]?.trim() ?? "";
+const audience = process.env["NEXT_PUBLIC_KSOR_OAUTH_AUDIENCE"]?.trim() ?? "";
 
 /**
  * The configuration, or null when this record does not offer sign-in.
@@ -47,7 +55,9 @@ const redirectUri = process.env["NEXT_PUBLIC_KSOR_OAUTH_REDIRECT_URI"]?.trim() ?
  * resolves to "no sign-in" and the control never renders.
  */
 export const authConfig: AuthConfig | null =
-  issuer !== "" && clientId !== "" && redirectUri !== "" ? { issuer, clientId, redirectUri } : null;
+  issuer !== "" && clientId !== "" && redirectUri !== ""
+    ? { issuer, clientId, redirectUri, audience: audience === "" ? null : audience }
+    : null;
 
 /** Where the record's own scopes end: identity only, and no refresh token. */
 export const OAUTH_SCOPE = "openid profile email";

@@ -1,0 +1,9 @@
+event: status
+data: {"conversation_id": "conv-test-1", "status": "thinking"}
+
+event: final
+data: {"status": "declined", "request_id": "req-test-2", "conversation_id": "conv-test-1", "answer": {"answer": "This is a SOC Analyst Lab. Please ask only cybersecurity-related questions. JazakAllah.", "scope": "out_of_scope", "citations": [], "web_sources": [], "not_in_record": true, "confidence": 1.0}}
+
+event: done
+data: [DONE]
+

@@ -14,6 +14,8 @@
 export interface Endpoints {
   readonly authorization_endpoint: string;
   readonly token_endpoint: string;
+  /** OpenID RP-initiated logout, when the provider publishes it. */
+  readonly end_session_endpoint?: string;
 }
 
 const PATHS = ["/.well-known/oauth-authorization-server", "/.well-known/openid-configuration"];

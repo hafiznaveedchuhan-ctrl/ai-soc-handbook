@@ -6,6 +6,7 @@ import { basePath, badgeByUrl } from "@/lib/source";
 import { readStageManifest } from "@/lib/stage-manifest";
 import KsorSearchDialog from "@/components/lazy-search-dialog";
 import { ShellLink } from "@/components/link";
+import { AssistantLauncher } from "@/components/assistant/launcher";
 
 // No next/font/google: it fetches the face from Google at BUILD time, so a
 // scaffolded project could not build offline and two builds of one commit
@@ -69,6 +70,9 @@ export default function Layout({ children }: LayoutProps<"/">) {
           }}
         >
           {children}
+          {/* SOC Analyst Assistant (Feature 07): only the launcher loads with the
+            page; the panel is fetched on first open. */}
+          <AssistantLauncher />
         </RootProvider>
       </body>
     </html>

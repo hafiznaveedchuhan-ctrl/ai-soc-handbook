@@ -1,0 +1,116 @@
+# Feature 07 — SOC Analyst Assistant (chat widget + Auth0 login) — PLAN
+
+> On approval, task T0 copies this plan to `specs/07-soc-assistant/plan.txt` (owner reads plans as
+> real .txt files) together with `spec.txt` and `tasks.txt`, then stops for "approved" per task gate.
+
+## Context
+The handbook site (static Next.js 16 export + Fumadocs, live at ai-soc-handbook.vercel.app) is
+finished; the AI backend lives in `../soc-worker` (FastAPI gateway: `/me`, `/ask` SSE, `/triage`,
+`/notes`, decisions; Auth0 JWT with role claim `https://soc-worker/roles`). Naveed wants analysts
+to use that backend from every handbook page: a floating, accessible, theme-aware widget with
+**Ask** (streamed, cited answers) and **Triage** (alert → note → human Approve/Change/Escalate),
+behind **Auth0 login**. The AI only suggests; the human decides. No paid backend call without
+his "haan"; everything is built and tested against an offline mock first.
+
+## Key finding — reuse, don't add an SDK
+The site already ships a complete, dependency-free OAuth Authorization-Code + PKCE client for a
+static export: `system/site/lib/auth/{config,discovery,pkce,flow,session}.ts`,
+`app/auth/callback/page.tsx`, `components/sign-in.tsx` (button + user menu). It discovers the
+issuer via `.well-known/openid-configuration` (Auth0 publishes it) and stores the session per-tab
+in `sessionStorage`. What it lacks is an **`audience`** on `/authorize` — without it Auth0 returns
+a token the gateway rejects. Auth0 docs (Context7 `/websites/auth0`, "Authorization Code Flow with
+PKCE → GET /authorize") confirm `audience` is the parameter that yields an API access token.
+**Decision:** extend this flow (≈15 lines) instead of adding `@auth0/auth0-react` — no new bundle
+weight, works with `output: "export"`, already reviewed code. The role is read from the
+server-verified `GET /me`, never by decoding the token.
+
+## Configuration (public values only; names in `.env.example`, values in Naveed's `.env`)
+Build-time (`NEXT_PUBLIC_*` are inlined; `next.config.mjs` already reads them from the root `.env`):
+- `NEXT_PUBLIC_KSOR_SSO_URL` = `https://dev-78jlhsubimuljjjn.us.auth0.com/` (existing var)
+- `NEXT_PUBLIC_KSOR_OAUTH_CLIENT_ID` = Auth0 SPA client id (existing var; Naveed creates the SPA app)
+- `NEXT_PUBLIC_KSOR_OAUTH_REDIRECT_URI` = `http://localhost:3000/auth/callback/` (existing var)
+- `NEXT_PUBLIC_KSOR_OAUTH_AUDIENCE` = `https://soc-worker-api` (new)
+- `NEXT_PUBLIC_SOC_API_URL` = `http://127.0.0.1:8000` (new; Next requires the `NEXT_PUBLIC_` prefix,
+  so the prompt's `PUBLIC_SOC_API_URL` becomes this name)
+No client secret exists in a SPA; nothing secret enters the bundle or git.
+
+## Architecture
+**Auth (edit)** — `lib/auth/config.ts` add optional `audience`; `lib/auth/flow.ts` add
+`audience` to `/authorize`, add `signOut()` → Auth0 `/v2/logout?client_id&returnTo` (verify in
+Auth0 docs at build time); `session.ts` unchanged (per-tab, no refresh token; a 401 offers
+"Sign in again" → `beginSignIn(currentPath)` returns to the same page).
+
+**API client (new, `system/site/lib/soc-api/`, relative imports only so `node --test` can run it)**
+- `types.ts` — request/response shapes copied from the gateway (`../soc-worker/.../api_gateway/app.py`).
+- `client.ts` — `fetch` with `Authorization: Bearer`, maps 401/402/403/429/5xx/network/abort to a
+  typed `ApiError` with a friendly message (403 "no soc-worker role assigned" → "Your account has
+  no SOC role yet — ask the admin").
+- `sse.ts` — POST `/ask` via `fetch` + `response.body.getReader()` + `TextDecoder`; parses
+  `event:`/`data:` blocks (`status`, `final`, `done` `[DONE]`); `AbortController` cancel.
+- `citations.ts` — `knowledge/<path>` → `${basePath}/docs/<path>/` (trailing slash matches the
+  site config); anything else rendered as plain text, never as a link.
+
+**Widget (new, `system/site/components/assistant/`)** — mounted once in `app/layout.tsx`.
+- `launcher.tsx` (tiny client component, the only code on every page): bottom-right button,
+  `aria-expanded`, keyboard shortcut. On first open it `React.lazy`-loads the panel — same
+  pattern as `components/lazy-search-dialog.tsx`, so page speed is untouched.
+- `panel.tsx` — shadcn **Sheet** (Radix Dialog: focus trap, Esc, `aria-modal`, title); right side
+  on desktop, full-screen on mobile; slide/fade with `motion-reduce` respected; colours only from
+  the site's tokens in `app/global.css`, so light/dark follow the site theme.
+- `account-bar.tsx` — signed out: "Sign in to ask the SOC assistant" + Sign in. Signed in:
+  email, role badge from `/me` (analyst/admin), Sign out.
+- `ask-tab.tsx` — messages, "thinking…" status, final answer, citation links, web sources
+  labelled **"unverified web source"**, the decline text shown verbatim, `conversation_id` kept for
+  follow-ups, Stop button, "New conversation".
+- `triage-tab.tsx` — alert id (validated `EV-A001…EV-A040`), optional analyst context, submit →
+  progress with elapsed timer + note "takes 2–6 minutes", Cancel (abort; the note says the server
+  may still finish), **no auto-retry**; note rendered as escaped pre-wrapped text with
+  `final_decision_by: human`; Approve / Change (comment required) / Escalate → `POST
+  /notes/{id}/decision` → result shown.
+- Every error state has its own message + action (sign in again / contact admin / budget reached /
+  wait and retry / try again / offline).
+
+## Tests (offline, no paid calls)
+- **Unit** (`node --test`, built-in, no new dependency): SSE parser (chunk boundaries, multi-line
+  data, `[DONE]`), error mapping, citation mapping, alert-id validation.
+- **E2E** new `tests/assistant/` Playwright config: builds the site with **test-only** env values
+  (`https://auth.test.invalid/`, `http://api.test.invalid`) and mocks everything with
+  `page.route()` + fixtures in `tests/assistant/fixtures/` (SSE body + JSON, shaped from the
+  gateway source): sign-in redirect carries `audience`/PKCE and returns to the same page;
+  signed-in via seeded `sessionStorage`; Ask stream + clickable citation + follow-up keeps
+  `conversation_id`; decline text; Triage note + three decisions; 401/402/403/429/5xx/network;
+  keyboard-only path; mobile viewport; light and dark. Existing smoke (22) stays as is.
+- **CI**: add a job "Assistant e2e (mocked)" to `.github/workflows/ci.yml`.
+- **Perf**: Lighthouse mobile home stays ≥ 90 (median of 3, same method as `specs/03-site-ui/lighthouse.txt`).
+
+## Tasks (each a small commit on `feat/07-soc-assistant`; STOP after T0 for "approved")
+T0 spec.txt / plan.txt / tasks.txt in `specs/07-soc-assistant/` → STOP.
+T1 Auth: audience + signOut + env names in `.env.example` (+ docs check noted).
+T2 `lib/soc-api` client, SSE parser, citations + unit tests.
+T3 shadcn Sheet (check shadcn docs), launcher + lazy panel + account bar.
+T4 Ask tab. T5 Triage tab + decisions. T6 error states + a11y pass.
+T7 Fixtures + `tests/assistant` e2e + CI job. T8 Lighthouse + VERIFY.md (screenshots, how to run,
+CORS origin, Auth0 settings) → PR ready for review.
+Optional T9 (only after "haan"): one real `/ask` against the local backend, output in VERIFY.md.
+
+## Naveed's manual actions (written into VERIFY.md)
+- Auth0: create a **Single Page Application**; Allowed Callback URLs
+  `http://localhost:3000/auth/callback/`, `https://ai-soc-handbook.vercel.app/auth/callback/`;
+  Allowed Logout URLs + Allowed Web Origins `http://localhost:3000`,
+  `https://ai-soc-handbook.vercel.app`; authorize it for API `https://soc-worker-api`; the
+  post-login Action that adds `https://soc-worker/roles`.
+- Backend (`../soc-worker`, not changed from here): add **`http://localhost:3000`** to
+  `CORS_ORIGINS` (default already allows `https://ai-soc-handbook.vercel.app`).
+- Put the public values in the handbook `.env` (and later in Vercel project env vars).
+
+## Verification
+`npm run check`, `npm run build` (no env → widget shows "sign-in not configured"; existing smoke
+22/22), `node --test` unit tests, `npx playwright test -c tests/assistant` (mocked), Lighthouse
+home ≥ 90, then with Naveed: real Auth0 login + `/me` role badge against the local gateway (free),
+and real `/ask`/`/triage` only after "haan".
+
+## Risks
+- Gateway currently sends only `status` + `final` (no token deltas) → the UI shows a live
+  "thinking" state then the full answer; ready for delta events if added later.
+- Token lifetime: no refresh token by design → a 401 asks to sign in again (one redirect).
+- Cancelling triage stops the browser wait, not the server job — stated in the UI.

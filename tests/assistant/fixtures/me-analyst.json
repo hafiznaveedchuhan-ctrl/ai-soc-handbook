@@ -1,0 +1,6 @@
+{
+ "id": 7,
+ "sub": "auth0|test-analyst",
+ "email": "analyst@example.test",
+ "role": "analyst"
+}

@@ -1,0 +1,9 @@
+event: status
+data: {"conversation_id": "conv-test-1", "status": "thinking"}
+
+event: final
+data: {"status": "ok", "request_id": "req-test-1", "conversation_id": "conv-test-1", "answer": {"answer": "Event 4625 is logged for any failed logon. Status 0xC000006A means a misspelled or bad password; several in a row for one account suggest password guessing.", "scope": "in_scope", "citations": ["knowledge/windows-events/event-4625", "knowledge/playbooks/brute-force"], "web_sources": [{"url": "https://learn.microsoft.com/en-us/windows/security/", "title": "Microsoft Learn \u2014 Windows security", "label": "unverified"}], "not_in_record": false, "confidence": 0.86}}
+
+event: done
+data: [DONE]
+

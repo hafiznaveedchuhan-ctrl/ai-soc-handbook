@@ -1,0 +1,48 @@
+{
+ "note_id": 42,
+ "status": "ok",
+ "alert_id": "EV-A001",
+ "note_text": "Alert EV-A001 \u2014 triage note\nSummary: Eight failed logons for <USER-1> from <IP-1>.\nVerdict suggestion: needs-info (confidence 0.62)\nFinal decision: human analyst",
+ "note": {
+  "alert_id": "EV-A001",
+  "rule_id": "60122",
+  "rule_level": 5,
+  "time_window_start": "2026-11-10T09:00:00Z",
+  "time_window_end": "2026-11-10T09:15:00Z",
+  "summary": "Eight failed logons for <USER-1> from <IP-1> within 10 minutes, then no success.",
+  "evidence": [
+   {
+    "fact": "8 \u00d7 4625 with Sub Status 0xC000006A",
+    "source": "data.win.eventdata.subStatus"
+   },
+   {
+    "fact": "Single source address",
+    "source": "data.win.eventdata.ipAddress"
+   }
+  ],
+  "inference": [
+   "Pattern fits password guessing against one account."
+  ],
+  "mitre_ids": [
+   "T1110.001"
+  ],
+  "citations": [
+   "knowledge/playbooks/brute-force",
+   "knowledge/windows-events/event-4625"
+  ],
+  "web_sources": [],
+  "ip_reputation": [],
+  "verdict_suggestion": "needs_info",
+  "confidence": 0.62,
+  "severity": "Medium",
+  "escalate": false,
+  "escalate_condition": null,
+  "escalate_reason": null,
+  "missing_info": [
+   "Is the source address a known VPN egress?"
+  ],
+  "final_decision_by": "human"
+ },
+ "tickets": [],
+ "final_decision_by": "human"
+}

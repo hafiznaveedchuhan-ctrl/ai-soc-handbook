@@ -1,0 +1,45 @@
+FEATURE 07 — SOC ANALYST ASSISTANT (chat widget + Auth0 login) — SPEC
+Owner and only approver: human:naveed. Branch: feat/07-soc-assistant. Written 2026-11-18.
+
+INTENT
+A floating assistant on every handbook page that lets a signed-in SOC analyst (1) ask SOC L1
+questions and get cited answers, and (2) run a triage on an alert and make the human decision.
+The AI only suggests; the human decides.
+
+USERS
+- Signed-out reader: sees the launcher; opening it shows "Sign in to ask the SOC assistant".
+- Analyst / admin (Auth0, role from the gateway's /me): uses Ask and Triage.
+
+FUNCTIONAL REQUIREMENTS
+F1  Launcher bottom-right on every page; opens a slide-in panel (full-screen on mobile).
+F2  Auth0 Universal Login, Authorization Code + PKCE, audience https://soc-worker-api; returns to
+    the same page; signed-in header shows email, role badge (analyst/admin), Sign out.
+F3  Ask: POST /ask (SSE via fetch + stream reader); "thinking" status, final answer, citations as
+    links to handbook pages (knowledge/<path> -> /docs/<path>/), web sources labelled
+    "unverified web source", decline text shown verbatim, conversation_id kept for follow-ups,
+    Stop and New conversation.
+F4  Triage: alert id EV-A001..EV-A040, optional analyst context; POST /triage/{id} (2–6 min) with
+    progress, elapsed time and Cancel; no auto-retry; readable note; Approve / Change (comment) /
+    Escalate -> POST /notes/{id}/decision -> result shown.
+F5  Friendly states for 401 (sign in again), 402 (budget reached), 403 (no role), 429 (retry
+    later), 5xx (try again), network/offline, not-configured.
+
+NON-FUNCTIONAL
+N1  No secret in the frontend or git; env var names only in .env.example.
+N2  No paid backend call (/ask, /triage) without the owner's "haan"; tests are offline (mocked).
+N3  Page speed kept: only the launcher loads with the page; the panel loads on first open.
+    Lighthouse mobile home stays >= 90.
+N4  Light and dark follow the site theme; keyboard-only use; focus trap; ARIA; reduced motion.
+N5  Existing site, search, pages and build unchanged in behaviour; existing smoke tests pass.
+N6  ../soc-worker is read-only from here; backend needs are written down for the owner.
+N7  Every library API checked in current docs; the doc checked is noted in the task log.
+
+OUT OF SCOPE
+Backend changes; refresh tokens; storing conversations in the browser beyond the tab; the public
+MCP door.
+
+DONE WHEN
+Logged-out launcher + sign-in state; Auth0 round trip returns to the same page; Ask streams with
+clickable citations and follow-ups; Triage note + three decisions work; all error states have UI;
+light/dark, mobile, keyboard work; build + unit + mocked e2e pass; VERIFY.md has screenshots or
+real output, "how to run locally", the CORS origin and the Auth0 settings to add.

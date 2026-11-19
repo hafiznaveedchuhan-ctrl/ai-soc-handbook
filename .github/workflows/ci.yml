@@ -81,3 +81,25 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+
+  assistant:
+    name: Assistant unit + e2e (mocked)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # ksor build reads committed history (takedown ledger, generated-stale).
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:unit
+      - run: npx playwright install --with-deps chromium
+      # Builds the site with TEST-ONLY public values (*.test.invalid) and mocks
+      # Auth0 + the soc-worker gateway; no network, no paid call.
+      - run: npm run test:assistant
+        env:
+          CI: "true"
