@@ -3,7 +3,90 @@
 Protocol: `.claude/rules/session-protocol.md`. Plan of record: `specs/00-final-plan.txt` (v6).
 Never delete history; append a new session block; keep the Current state table current.
 
-> **NEW SESSION? Read "HANDOFF — FINAL" directly below — project closed 2026-11-11; next work is the AI-workers project.**
+> **NEW SESSION? Read "HANDOFF — SESSION 5 (Feature 07)" directly below first. The older "HANDOFF — FINAL" (session 4) under it is history.**
+
+## HANDOFF — SESSION 5 (Feature 07: SOC Analyst Assistant + Auth0) — 2026-11-19
+
+### 0. Where we are in one line
+Handbook corpus is done (141 stable). Feature 07 (chat widget + Auth0 login) is BUILT and MERGED
+(PR #26, #27); real login works; **2 bugs reported by Naveed are OPEN** (§3) and the soc-worker
+backend has never been run end-to-end with the widget. Overall Feature 07 ≈ **80%**.
+
+### 1. Git / PR state
+| Item | State |
+|---|---|
+| `main` | `3e9c3aa` (PR #27 merged). Everything below is on main. |
+| PR #26 | merged — Feature 07 T0–T8: auth audience, API client, widget, Ask, Triage, errors, tests, CI job |
+| PR #27 | merged — Create account (signup), callback-once fix, sign-out with id_token_hint |
+| Specs | `specs/07-soc-assistant/{spec,plan,tasks}.txt`, `VERIFY.md` (draft), `screens/01–05` |
+| Live site | https://ai-soc-handbook.vercel.app is still the OLD build (pre-Feature 07). Not redeployed. |
+
+### 2. What exists (code)
+- Auth: `system/site/lib/auth/{config,flow,session,discovery}.ts` — PKCE, `audience`, `screen_hint=signup`,
+  `signOut()` via OIDC `end_session_endpoint` + `id_token_hint`, returns to site root.
+  Callback: `app/auth/callback/page.tsx` (one exchange per load — StrictMode fix).
+- API client: `system/site/lib/soc-api/{index,types}.ts` (SSE over fetch, error kinds, citations, alert ids).
+- Widget: `system/site/components/assistant/{launcher,panel,shared,ask-tab,triage-tab}.tsx` (lazy panel, Sheet).
+- Tests: `npm run test:unit` (11), `npm run test:assistant` (18, mocked, builds site on :4174), smoke 22.
+  CI job "Assistant unit + e2e (mocked)".
+- `.env` (gitignored) now has the 5 public values: NEXT_PUBLIC_KSOR_SSO_URL, _OAUTH_CLIENT_ID,
+  _OAUTH_REDIRECT_URI (http://localhost:3000/auth/callback/), _OAUTH_AUDIENCE (https://soc-worker-api),
+  NEXT_PUBLIC_SOC_API_URL (http://127.0.0.1:8000). Restart `npm run dev` after changing them.
+
+### 3. OPEN BUGS (reported by Naveed, 2026-11-19) — start here
+1. **Signup gives no "account created" feedback**: after Create account → Auth0 → user lands back
+   already signed in, with no message. Auth0 auto-logs-in after signup (normal), so add a clear
+   "Account created — you are signed in" notice (e.g. callback passes a flag; panel shows it once).
+2. **Sign in shows "Sign-in did not complete"** for Naveed in manual testing. Not yet diagnosed.
+   Likely causes to check IN ORDER: (a) Auth0 consent page on localhost (user must Accept; if
+   cancelled → access_denied); (b) stale `ksor.oauth.pending` in sessionStorage / two tabs;
+   (c) dev server not restarted after .env change. Reproduce in the CDP browser (§5) and read the
+   callback URL `error`/`error_description` before changing code.
+Naveed's rule this session: answer his questions FIRST, change nothing until he says so.
+
+### 4. Auth0 tenant `dev-78jlhsubimuljjjn` (done with Naveed, via dashboard)
+- SPA app **ai-soc-handbook** (client id is public, in .env). URLs: callbacks
+  `http://localhost:3000/auth/callback/`, `https://ai-soc-handbook.vercel.app/auth/callback/`;
+  logout + web origins `http://localhost:3000(/)`, `https://ai-soc-handbook.vercel.app(/)`.
+- Roles `analyst`, `admin`; Naveed's Google user has **admin**.
+- Action **add-soc-roles** (post-login) sets claim `https://soc-worker/roles` — verified in a real token.
+- **New API `soc-worker-api`, identifier `https://soc-worker-api`** (user-delegated access granted to the SPA).
+  The OLD API `soc-worker` has identifier `" https://soc-worker-api"` (leading space) → caused
+  "Service not found". Old API NOT deleted (Naveed decides). Its user-delegated policy was changed to
+  "All apps allowed" while debugging — harmless but can be reverted/deleted with the old API.
+- Database connection Username-Password-Authentication: sign-ups enabled. Google social works.
+- Real token checked: `aud` includes `https://soc-worker-api`, roles `["admin"]`.
+
+### 5. How to test locally
+- Handbook: `npm run dev` (site :3000). For agents: `npm run serve` (KSoR MCP :8080).
+- Browser automation used this session: Chromium with
+  `--remote-debugging-port=9222 --user-data-dir=<scratchpad>/auth0-profile`, driven by small CDP
+  scripts (`chromium.connectOverCDP`). Naveed types passwords himself; never automate credentials.
+- Never print `.env`; check names with `grep -c '^NAME=.' .env`.
+
+### 6. What is LEFT (Feature 07 ≈ 20%)
+1. Fix the 2 open bugs (§3) + e2e tests for them.
+2. Run soc-worker locally (gateway :8000, agent :8100, wazuh-mcp :8101, enrichment-mcp :8102,
+   handbook MCP :8080) with `AUTH0_AUDIENCE=https://soc-worker-api`, `AUTH_MODE=auth0`,
+   `CORS_ORIGINS` += `http://localhost:3000` — soc-worker is READ-ONLY from this repo; Naveed edits it.
+3. Free check: `/me` shows the role badge in the widget.
+4. Paid check (only after Naveed's "haan"): one real `/ask` and one `/triage`; paste output in VERIFY.md (T9).
+5. Finish `specs/07-soc-assistant/VERIFY.md` + tasks.txt T8/T9; production: set the 5 NEXT_PUBLIC_*
+   values in Vercel env (redirect URI = https://ai-soc-handbook.vercel.app/auth/callback/, API URL =
+   a public gateway — not deployed yet) → redeploy.
+6. Optional: delete old Auth0 API `soc-worker` (leading-space identifier) — Naveed's call.
+
+### 7. Architecture (explained to Naveed this session)
+Browser site → Auth0 (login, token) → gateway :8000 (verifies JWT + role, writes soc-worker Neon) →
+agent-service :8100 (OpenAI) → MCP tools: handbook KSoR :8080 (handbook Neon/pgvector), wazuh-mcp
+:8101 (FIXTURE mode: 40 recorded alerts; live Wazuh not implemented), enrichment-mcp :8102 → reply via
+SSE → widget with handbook citation links. Passwords only in Auth0; no passwords in either Neon.
+
+### 8. Lessons this session
+- shadcn CLI wrote `import { cn } from "cn"` and installed an unrelated npm package "cn" — reverted.
+- Auth0 identifiers can carry invisible whitespace — read the raw value (JSON.stringify) when "Service not found".
+- `gh pr view` in a `&&` chain does not stop on MERGED — check state, THEN push (lost a push once; fixed via PR #27).
+- React StrictMode double-runs effects in dev → single-use OAuth state needs a shared promise.
 
 ## HANDOFF — FINAL (end of session 4, 2026-11-11 ~13:10Z) — PROJECT CLOSED
 
@@ -470,3 +553,12 @@ Start the AI-workers project; connect it to this record's MCP door (local first:
 
 ### Naveed's manual actions needed
 - Merge the close-out PR. Rotate the OpenAI and Anthropic keys pasted in chat. Optionally drop Neon dbs `neondb` and `soc_handbook_large`.
+
+## Session 5 — END block (2026-11-19)
+- Done: Feature 07 T0–T8 (PR #26), signup/callback/signout fixes (PR #27), Auth0 tenant setup with Naveed,
+  real Google signup + login verified (token aud + admin role).
+- Open: 2 bugs from Naveed's manual test (no "account created" notice; "Sign-in did not complete" on sign in).
+- Next session: read "HANDOFF — SESSION 5", ask Naveed for the exact error text/steps, reproduce, fix bug 2 then bug 1.
+- Naveed's actions: start soc-worker with the Auth0/CORS settings in §6.2; decide on deleting the old Auth0 API;
+  rotate the OpenAI/Anthropic keys pasted in chat earlier.
+
