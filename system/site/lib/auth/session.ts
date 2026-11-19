@@ -28,6 +28,12 @@ export interface Session {
   readonly accessToken: string;
   /** Epoch milliseconds. A session past this is treated as absent. */
   readonly expiresAt: number;
+  /**
+   * The id_token, kept only to send as `id_token_hint` on sign-out, so the
+   * issuer ends the session without an extra "are you sure?" page (OpenID
+   * RP-Initiated Logout). Optional: older sessions do not have it.
+   */
+  readonly idToken?: string | null;
 }
 
 function isSession(value: unknown): value is Session {

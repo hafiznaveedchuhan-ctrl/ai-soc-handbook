@@ -8,7 +8,7 @@
 import { authConfig, OAUTH_SCOPE, type AuthConfig } from "./config";
 import { discover } from "./discovery";
 import { createPkcePair, createState } from "./pkce";
-import { clearSession, writeSession, type Session } from "./session";
+import { clearSession, readSession, writeSession, type Session } from "./session";
 
 /**
  * The verifier and state, held across the redirect.
@@ -27,8 +27,16 @@ interface Pending {
   readonly returnTo: string;
 }
 
-/** Send the reader to the issuer. Returns only if it could not start. */
-export async function beginSignIn(returnTo: string): Promise<void> {
+/**
+ * Send the reader to the issuer. Returns only if it could not start.
+ *
+ * `signup: true` opens the issuer's SIGN-UP screen instead of the login screen
+ * (Auth0 Universal Login: `screen_hint=signup`, with `prompt=login` so the page
+ * shows even when a session already exists — Auth0 docs, "Universal Login →
+ * Signup"). The account and its password live in the issuer's user database;
+ * this site never sees or stores a password.
+ */
+export async function beginSignIn(returnTo: string, options: { signup?: boolean } = {}): Promise<void> {
   const config: AuthConfig | null = authConfig;
   if (config === null) return;
 
@@ -46,6 +54,10 @@ export async function beginSignIn(returnTo: string): Promise<void> {
   url.searchParams.set("redirect_uri", config.redirectUri);
   url.searchParams.set("scope", OAUTH_SCOPE);
   if (config.audience !== null) url.searchParams.set("audience", config.audience);
+  if (options.signup === true) {
+    url.searchParams.set("screen_hint", "signup");
+    url.searchParams.set("prompt", "login");
+  }
   url.searchParams.set("state", state);
   url.searchParams.set("code_challenge", challenge);
   url.searchParams.set("code_challenge_method", "S256");
@@ -153,6 +165,7 @@ export async function completeSignIn(params: URLSearchParams): Promise<CallbackR
     email: str(claims?.email),
     accessToken,
     expiresAt: Date.now() + lifetime * 1000,
+    idToken: str(token.id_token),
   };
   writeSession(session);
   return { ok: true, returnTo: pending.returnTo };
@@ -169,6 +182,7 @@ export async function completeSignIn(params: URLSearchParams): Promise<CallbackR
  * Logout URLs — Auth0 docs: Authentication API → Logout).
  */
 export async function signOut(returnTo: string): Promise<void> {
+  const idToken = readSession()?.idToken ?? null;
   clearSession();
   const config: AuthConfig | null = authConfig;
   if (config === null) return;
@@ -177,6 +191,7 @@ export async function signOut(returnTo: string): Promise<void> {
     const url = new URL(endpoints.end_session_endpoint);
     url.searchParams.set("client_id", config.clientId);
     url.searchParams.set("post_logout_redirect_uri", returnTo);
+    if (idToken !== null) url.searchParams.set("id_token_hint", idToken);
     window.location.assign(url.toString());
     return;
   }
@@ -184,4 +199,14 @@ export async function signOut(returnTo: string): Promise<void> {
   url.searchParams.set("client_id", config.clientId);
   url.searchParams.set("returnTo", returnTo);
   window.location.assign(url.toString());
+}
+
+/**
+ * Where the issuer returns the reader after sign-out: the site root. Auth0 only
+ * redirects to an exact entry in the application's Allowed Logout URLs, so the
+ * root (registered) is used rather than the current page (not registered).
+ */
+export function signOutReturnUrl(): string {
+  const base = process.env["NEXT_PUBLIC_KSOR_BASE_PATH"] ?? "";
+  return `${window.location.origin}${base}/`;
 }

@@ -218,3 +218,40 @@ test("light and dark: the panel follows the site theme", async ({ page }) => {
   const light = await bg("light");
   expect(dark).not.toBe(light);
 });
+
+test("Create account opens the issuer's sign-up screen", async ({ page }) => {
+  await mockApi(page);
+  await page.route(`${AUTH}/.well-known/oauth-authorization-server`, (r) => r.fulfill({ status: 404, headers: CORS, body: "" }));
+  await page.route(`${AUTH}/.well-known/openid-configuration`, (r) =>
+    r.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ issuer: `${AUTH}/`, authorization_endpoint: `${AUTH}/authorize`, token_endpoint: `${AUTH}/oauth/token` }) }),
+  );
+  await page.route(`${AUTH}/authorize**`, (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<h1>signup</h1>" }));
+  await page.goto(DOC);
+  await page.getByTestId("assistant-launcher").click();
+  const req = page.waitForRequest((r) => r.url().startsWith(`${AUTH}/authorize`));
+  await page.getByRole("button", { name: "Create account" }).click();
+  const u = new URL((await req).url());
+  expect(u.searchParams.get("screen_hint")).toBe("signup");
+  expect(u.searchParams.get("prompt")).toBe("login");
+  expect(u.searchParams.get("audience")).toBe("https://soc-worker-api");
+});
+
+test("Sign out ends the issuer session with id_token_hint and returns to the site root", async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("ksor.session", JSON.stringify({ subject: "auth0|t", name: null, email: "analyst@example.test", accessToken: "test-access-token", idToken: "test-id-token", expiresAt: Date.now() + 3_600_000 }));
+  });
+  await mockApi(page);
+  await page.route(`${AUTH}/.well-known/oauth-authorization-server`, (r) => r.fulfill({ status: 404, headers: CORS, body: "" }));
+  await page.route(`${AUTH}/.well-known/openid-configuration`, (r) =>
+    r.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ issuer: `${AUTH}/`, authorization_endpoint: `${AUTH}/authorize`, token_endpoint: `${AUTH}/oauth/token`, end_session_endpoint: `${AUTH}/oidc/logout` }) }),
+  );
+  await page.route(`${AUTH}/oidc/logout**`, (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<h1>logged out</h1>" }));
+  await page.goto(DOC);
+  await page.getByTestId("assistant-launcher").click();
+  const req = page.waitForRequest((r) => r.url().startsWith(`${AUTH}/oidc/logout`));
+  await page.getByTestId("assistant-account").getByRole("button", { name: "Sign out" }).click();
+  const u = new URL((await req).url());
+  expect(u.searchParams.get("id_token_hint")).toBe("test-id-token");
+  expect(u.searchParams.get("post_logout_redirect_uri")).toBe(`${ORIGIN}/`);
+  expect(u.searchParams.get("client_id")).toBe("test-spa-client");
+});

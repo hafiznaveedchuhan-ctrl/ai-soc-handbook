@@ -30,6 +30,11 @@ export function signInHere(): void {
   void beginSignIn(currentPath());
 }
 
+/** Open the issuer's sign-up form; the new account returns to this page signed in. */
+export function signUpHere(): void {
+  void beginSignIn(currentPath(), { signup: true });
+}
+
 /** The tab's session, read after mount (sessionStorage is client-only). */
 export function useSession(): { session: Session | null; ready: boolean; refresh: () => void } {
   const [session, setSession] = useState<Session | null>(null);
