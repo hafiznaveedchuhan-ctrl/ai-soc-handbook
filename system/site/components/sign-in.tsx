@@ -13,7 +13,7 @@
  * asks. This names a reader; it does not decide what they may read.
  */
 
-import { CheckCircle2, LogIn, LogOut, User, X } from "lucide-react";
+import { CheckCircle2, LogIn, LogOut, User, UserPlus, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -120,21 +120,33 @@ export function SignIn(): React.ReactElement | null {
   if (!ready) return <div className="h-8 w-20" aria-hidden />;
 
   if (session === null) {
+    // One click, one flow: a second click used to start a second flow whose
+    // state replaced the first (owner report, 2026-11-19).
+    const start = (signup: boolean): void => {
+      setStarting(true);
+      void beginSignIn(window.location.pathname + window.location.search, { signup });
+    };
     return (
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={starting}
-        onClick={() => {
-          // One click, one flow: a second click used to start a second flow
-          // whose state replaced the first (owner report, 2026-11-19).
-          setStarting(true);
-          void beginSignIn(window.location.pathname + window.location.search);
-        }}
-      >
-        <LogIn className="size-4" aria-hidden />
-        {starting ? "Opening sign-in…" : "Sign in"}
-      </Button>
+      <div className="flex items-center gap-2">
+        {/* A new reader needs a way in that is not "Sign in" and then a link on
+            the issuer's page (owner, 2026-11-19). Opens the sign-up form
+            directly; hidden on the narrowest screens, where the assistant
+            panel still offers it. */}
+        <Button
+          size="sm"
+          className="hidden sm:inline-flex"
+          data-testid="nav-create-account"
+          disabled={starting}
+          onClick={() => start(true)}
+        >
+          <UserPlus className="size-4" aria-hidden />
+          Create account
+        </Button>
+        <Button variant="outline" size="sm" disabled={starting} onClick={() => start(false)}>
+          <LogIn className="size-4" aria-hidden />
+          {starting ? "Opening…" : "Sign in"}
+        </Button>
+      </div>
     );
   }
 

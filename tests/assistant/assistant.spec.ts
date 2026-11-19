@@ -229,7 +229,7 @@ test("Create account opens the issuer's sign-up screen", async ({ page }) => {
   await page.goto(DOC);
   await page.getByTestId("assistant-launcher").click();
   const req = page.waitForRequest((r) => r.url().startsWith(`${AUTH}/authorize`));
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByTestId("assistant-panel").getByRole("button", { name: "Create account" }).click();
   const u = new URL((await req).url());
   expect(u.searchParams.get("screen_hint")).toBe("signup");
   expect(u.searchParams.get("prompt")).toBe("login");
@@ -327,7 +327,7 @@ test("bug: Create account → back signed in WITH an 'Account created' notice, s
   await mockIssuer(page, { autoReturn: true });
   await page.goto(DOC);
   await page.getByTestId("assistant-launcher").click();
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByTestId("assistant-panel").getByRole("button", { name: "Create account" }).click();
   await page.waitForURL((url) => url.pathname === DOC);
   const notice = page.getByTestId("auth-notice");
   await expect(notice).toContainText("Account created");
@@ -354,4 +354,16 @@ test("an ordinary sign-in shows no 'Account created' notice", async ({ page }) =
   await page.waitForURL((url) => url.pathname === DOC);
   await expect(page.getByRole("button", { name: /Signed in as/ })).toBeVisible();
   await expect(page.getByTestId("auth-notice")).toHaveCount(0);
+});
+
+test("navbar Create account: opens the sign-up form directly and returns with 'Account created'", async ({ page }) => {
+  await mockApi(page);
+  await mockIssuer(page, { autoReturn: true, claims: { "https://soc-worker/first_login": true } });
+  await page.goto(DOC);
+  const req = page.waitForRequest((r) => r.url().startsWith(`${AUTH}/authorize`));
+  await page.getByTestId("nav-create-account").click();
+  const u = new URL((await req).url());
+  expect(u.searchParams.get("screen_hint")).toBe("signup");
+  await page.waitForURL((url) => url.pathname === DOC);
+  await expect(page.getByTestId("auth-notice")).toContainText("Account created");
 });
