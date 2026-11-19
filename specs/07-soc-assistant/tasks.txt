@@ -13,8 +13,9 @@ FEATURE 07 — TASKS (small commits on feat/07-soc-assistant). Status: [ ] todo 
 [x] T6  Error states (401/402/403/429/5xx/network/not-configured) + a11y pass (keyboard, focus,
         ARIA, reduced motion) + light/dark + mobile.
 [x] T7  Fixtures (SSE + JSON from the gateway source) + tests/assistant Playwright (mocked) + CI job.
-[ ] T8  Lighthouse (home >= 90, median of 3) + VERIFY.md (screenshots, how to run locally, CORS origin
+[x] T8  Lighthouse (home >= 90, median of 3) + VERIFY.md (screenshots, how to run locally, CORS origin
         http://localhost:3000, Auth0 dashboard settings) -> push + PR ready for review.
+        (done: PRs #26 #27 #30; auth bug fixes + Create account in navbar, 2026-11-19)
 [ ] T9  (optional, only after "haan") one real /ask (+ /triage if approved) on the local backend,
         output pasted into VERIFY.md.
 
