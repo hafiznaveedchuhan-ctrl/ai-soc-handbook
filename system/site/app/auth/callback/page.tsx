@@ -11,7 +11,16 @@
 
 import { useEffect, useState } from "react";
 
-import { completeSignIn } from "@/lib/auth/flow";
+import { completeSignIn, type CallbackResult } from "@/lib/auth/flow";
+
+/**
+ * ONE exchange per page load. React StrictMode (dev) runs effects twice: the
+ * first run consumed the single-use pending state and its result was then
+ * discarded by the cleanup, so the second run reported "did not start here"
+ * even though the issuer had signed the user in (found live, 2026-11-19). Both
+ * runs now await the same promise.
+ */
+let exchange: Promise<CallbackResult> | null = null;
 
 export default function CallbackPage(): React.ReactElement {
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +28,8 @@ export default function CallbackPage(): React.ReactElement {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const result = await completeSignIn(new URLSearchParams(window.location.search));
+      exchange ??= completeSignIn(new URLSearchParams(window.location.search));
+      const result = await exchange;
       if (cancelled) return;
       if (result.ok) {
         // replace(), not assign(): the callback URL carries a spent

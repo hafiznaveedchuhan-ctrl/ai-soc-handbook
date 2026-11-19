@@ -7,7 +7,7 @@
  * follow the site's own toggle.
  */
 
-import { LogIn, LogOut, ShieldCheck } from "lucide-react";
+import { LogIn, LogOut, ShieldCheck, UserPlus } from "lucide-react";
 import { useId, useState, type ReactElement, type RefObject } from "react";
 
 import { AskTab } from "@/components/assistant/ask-tab";
@@ -15,6 +15,7 @@ import {
   assistantConfigured,
   ErrorNotice,
   signInHere,
+  signUpHere,
   useMe,
   useSession,
   type MeState,
@@ -23,7 +24,7 @@ import { TriageTab } from "@/components/assistant/triage-tab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { signOut } from "@/lib/auth/flow";
+import { signOut, signOutReturnUrl } from "@/lib/auth/flow";
 import type { Session } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 
@@ -100,10 +101,19 @@ function SignedOut(): ReactElement {
       <p className="text-muted-foreground max-w-xs text-xs">
         Ask SOC L1 questions with answers cited from this handbook, or run a triage on a lab alert.
       </p>
-      <Button onClick={signInHere}>
-        <LogIn aria-hidden />
-        Sign in
-      </Button>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button onClick={signInHere}>
+          <LogIn aria-hidden />
+          Sign in
+        </Button>
+        <Button variant="outline" onClick={signUpHere}>
+          <UserPlus aria-hidden />
+          Create account
+        </Button>
+      </div>
+      <p className="text-muted-foreground max-w-xs text-[11px]">
+        Sign-in and sign-up are handled by Auth0. Your password is stored by Auth0, never by this site.
+      </p>
     </div>
   );
 }
@@ -124,7 +134,7 @@ function AccountBar({ session, me }: { session: Session | null; me: MeState }): 
         variant="ghost"
         size="xs"
         className="ml-auto"
-        onClick={() => void signOut(window.location.origin + window.location.pathname)}
+        onClick={() => void signOut(signOutReturnUrl())}
       >
         <LogOut aria-hidden />
         Sign out
