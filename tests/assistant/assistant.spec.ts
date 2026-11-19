@@ -229,7 +229,7 @@ test("Create account opens the issuer's sign-up screen", async ({ page }) => {
   await page.goto(DOC);
   await page.getByTestId("assistant-launcher").click();
   const req = page.waitForRequest((r) => r.url().startsWith(`${AUTH}/authorize`));
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByTestId("assistant-panel").getByRole("button", { name: "Create account" }).click();
   const u = new URL((await req).url());
   expect(u.searchParams.get("screen_hint")).toBe("signup");
   expect(u.searchParams.get("prompt")).toBe("login");
@@ -254,4 +254,116 @@ test("Sign out ends the issuer session with id_token_hint and returns to the sit
   expect(u.searchParams.get("id_token_hint")).toBe("test-id-token");
   expect(u.searchParams.get("post_logout_redirect_uri")).toBe(`${ORIGIN}/`);
   expect(u.searchParams.get("client_id")).toBe("test-spa-client");
+});
+
+// ---- Owner-reported auth bugs (2026-11-19) -------------------------------------------------
+
+/** Mock the issuer. `autoReturn`: authorize answers straight back to the callback with a code. */
+async function mockIssuer(page: Page, opts: { claims?: Record<string, unknown>; autoReturn?: boolean } = {}): Promise<string[]> {
+  const states: string[] = [];
+  await page.route(`${AUTH}/.well-known/oauth-authorization-server`, (r) => r.fulfill({ status: 404, headers: CORS, body: "" }));
+  await page.route(`${AUTH}/.well-known/openid-configuration`, (r) =>
+    r.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ issuer: `${AUTH}/`, authorization_endpoint: `${AUTH}/authorize`, token_endpoint: `${AUTH}/oauth/token` }) }),
+  );
+  await page.route(`${AUTH}/authorize**`, (r) => {
+    const state = new URL(r.request().url()).searchParams.get("state") ?? "";
+    states.push(state);
+    if (opts.autoReturn !== true) return r.fulfill({ status: 200, contentType: "text/html", body: "<h1>issuer login page</h1>" });
+    const back = new URL(`${ORIGIN}/auth/callback/`);
+    back.searchParams.set("code", "test-code");
+    back.searchParams.set("state", state);
+    return r.fulfill({ status: 302, headers: { location: back.toString() } });
+  });
+  const claims = { sub: "auth0|test-analyst", email: "analyst@example.test", ...opts.claims };
+  const idToken = ["e30", Buffer.from(JSON.stringify(claims)).toString("base64url"), "sig"].join(".");
+  await page.route(`${AUTH}/oauth/token`, (r) =>
+    r.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ access_token: "test-access-token", id_token: idToken, expires_in: 3600 }) }),
+  );
+  return states;
+}
+
+test("bug: sign-in started twice in one tab — the issuer answering the FIRST attempt still signs in", async ({ page }) => {
+  await mockApi(page);
+  const states = await mockIssuer(page);
+  await page.goto(DOC);
+  await page.getByRole("button", { name: "Sign in" }).first().click();
+  await page.waitForURL(`${AUTH}/authorize**`);
+  await page.goto(DOC); // back to the site, and Sign in again
+  await page.getByRole("button", { name: "Sign in" }).first().click();
+  await page.waitForURL(`${AUTH}/authorize**`);
+  expect(states).toHaveLength(2);
+  expect(states[0]).not.toBe(states[1]);
+
+  await page.goto(`${ORIGIN}/auth/callback/?code=test-code&state=${states[0]}`);
+  await page.waitForURL((url) => url.pathname === DOC);
+  await expect(page.getByRole("button", { name: /Signed in as/ })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("ksor.oauth.pending"))).toBeNull();
+});
+
+test("bug: a double click on Sign in starts ONE flow", async ({ page }) => {
+  await mockApi(page);
+  const states = await mockIssuer(page);
+  await page.goto(DOC);
+  const button = page.getByRole("button", { name: "Sign in" }).first();
+  await button.dblclick();
+  await page.waitForURL(`${AUTH}/authorize**`);
+  expect(states).toHaveLength(1);
+});
+
+test("bug: consent not accepted — a clear message, a Sign in again button, no stale state left", async ({ page }) => {
+  await mockApi(page);
+  await mockIssuer(page);
+  await page.goto(DOC);
+  await page.evaluate(() => sessionStorage.setItem("ksor.oauth.pending", JSON.stringify([{ verifier: "v", state: "s", returnTo: "/" }])));
+  await page.goto(`${ORIGIN}/auth/callback/?error=access_denied&error_description=User%20did%20not%20authorize%20the%20request&state=s`);
+  await expect(page.getByRole("heading", { name: "Sign-in did not complete" })).toBeVisible();
+  await expect(page.getByText(/choose Accept/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in again" })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("ksor.oauth.pending"))).toBeNull();
+});
+
+test("bug: Create account → back signed in WITH an 'Account created' notice, shown once", async ({ page }) => {
+  await mockApi(page);
+  await mockIssuer(page, { autoReturn: true });
+  await page.goto(DOC);
+  await page.getByTestId("assistant-launcher").click();
+  await page.getByTestId("assistant-panel").getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL((url) => url.pathname === DOC);
+  const notice = page.getByTestId("auth-notice");
+  await expect(notice).toContainText("Account created");
+  await expect(notice).toContainText("analyst@example.test");
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Signed in as/ })).toBeVisible();
+  await expect(page.getByTestId("auth-notice")).toHaveCount(0);
+});
+
+test("bug: sign-up from the issuer's own 'Sign up' link is announced when the first-login claim is sent", async ({ page }) => {
+  await mockApi(page);
+  await mockIssuer(page, { autoReturn: true, claims: { "https://soc-worker/first_login": true } });
+  await page.goto(DOC);
+  await page.getByRole("button", { name: "Sign in" }).first().click();
+  await page.waitForURL((url) => url.pathname === DOC);
+  await expect(page.getByTestId("auth-notice")).toContainText("Account created");
+});
+
+test("an ordinary sign-in shows no 'Account created' notice", async ({ page }) => {
+  await mockApi(page);
+  await mockIssuer(page, { autoReturn: true, claims: { "https://soc-worker/first_login": false } });
+  await page.goto(DOC);
+  await page.getByRole("button", { name: "Sign in" }).first().click();
+  await page.waitForURL((url) => url.pathname === DOC);
+  await expect(page.getByRole("button", { name: /Signed in as/ })).toBeVisible();
+  await expect(page.getByTestId("auth-notice")).toHaveCount(0);
+});
+
+test("navbar Create account: opens the sign-up form directly and returns with 'Account created'", async ({ page }) => {
+  await mockApi(page);
+  await mockIssuer(page, { autoReturn: true, claims: { "https://soc-worker/first_login": true } });
+  await page.goto(DOC);
+  const req = page.waitForRequest((r) => r.url().startsWith(`${AUTH}/authorize`));
+  await page.getByTestId("nav-create-account").click();
+  const u = new URL((await req).url());
+  expect(u.searchParams.get("screen_hint")).toBe("signup");
+  await page.waitForURL((url) => url.pathname === DOC);
+  await expect(page.getByTestId("auth-notice")).toContainText("Account created");
 });
