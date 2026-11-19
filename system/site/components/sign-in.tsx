@@ -13,8 +13,8 @@
  * asks. This names a reader; it does not decide what they may read.
  */
 
-import { LogIn, LogOut, User } from "lucide-react";
-import { useEffect, useState } from "react";
+import { CheckCircle2, LogIn, LogOut, User, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -27,7 +27,42 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { authConfig } from "@/lib/auth/config";
 import { beginSignIn, signOut, signOutReturnUrl } from "@/lib/auth/flow";
-import { readSession, type Session } from "@/lib/auth/session";
+import { readSession, takeAuthNotice, type AuthNotice, type Session } from "@/lib/auth/session";
+
+/**
+ * "Account created — you are signed in", shown once after a sign-up. Auth0
+ * signs a new account straight in, so without this the reader cannot tell
+ * sign-up worked (owner report, 2026-11-19). Closes itself after 10 seconds.
+ */
+function AuthNoticeBanner({ notice, onClose }: { notice: AuthNotice; onClose: () => void }): React.ReactElement {
+  useEffect(() => {
+    const timer = window.setTimeout(onClose, 10_000);
+    return () => window.clearTimeout(timer);
+  }, [onClose]);
+  return (
+    <div
+      role="status"
+      data-testid="auth-notice"
+      className="bg-background text-foreground fixed top-16 left-1/2 z-50 flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 items-start gap-2 rounded-lg border p-3 text-sm shadow-lg"
+    >
+      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-green-600 dark:text-green-400" aria-hidden />
+      <p className="flex-1">
+        <span className="block font-medium">Account created</span>
+        <span className="text-muted-foreground block">
+          {notice.who !== null ? `You are signed in as ${notice.who}.` : "You are signed in."}
+        </span>
+      </p>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close"
+        className="text-muted-foreground hover:text-foreground -m-1 rounded p-1"
+      >
+        <X className="size-4" aria-hidden />
+      </button>
+    </div>
+  );
+}
 
 function SignInNotConnected(): React.ReactElement {
   return (
@@ -57,10 +92,22 @@ export function SignIn(): React.ReactElement | null {
   // would blow the tree away with a hydration error.
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
+  const [notice, setNotice] = useState<AuthNotice | null>(null);
+  const [starting, setStarting] = useState(false);
+  const closeNotice = useCallback(() => setNotice(null), []);
 
   useEffect(() => {
-    setSession(readSession());
+    const current = readSession();
+    setSession(current);
+    if (current !== null) setNotice(takeAuthNotice());
     setReady(true);
+    // Back from the issuer's page restores this one from the back-forward
+    // cache with `starting` still true; re-enable the button.
+    const onShow = (event: PageTransitionEvent): void => {
+      if (event.persisted) setStarting(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
   // Owner decision (2026-11-11): show the button before a provider exists. With
@@ -77,18 +124,24 @@ export function SignIn(): React.ReactElement | null {
       <Button
         variant="outline"
         size="sm"
+        disabled={starting}
         onClick={() => {
+          // One click, one flow: a second click used to start a second flow
+          // whose state replaced the first (owner report, 2026-11-19).
+          setStarting(true);
           void beginSignIn(window.location.pathname + window.location.search);
         }}
       >
         <LogIn className="size-4" aria-hidden />
-        Sign in
+        {starting ? "Opening sign-in…" : "Sign in"}
       </Button>
     );
   }
 
   const label = session.name ?? session.email ?? "Signed in";
   return (
+    <>
+    {notice !== null ? <AuthNoticeBanner notice={notice} onClose={closeNotice} /> : null}
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" aria-label={`Signed in as ${label}`}>
@@ -115,5 +168,6 @@ export function SignIn(): React.ReactElement | null {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
   );
 }

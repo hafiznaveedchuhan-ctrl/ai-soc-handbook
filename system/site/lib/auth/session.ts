@@ -86,3 +86,40 @@ export function clearSession(): void {
     /* nothing to do — a session that cannot be read cannot be used */
   }
 }
+
+/**
+ * A one-time message for the next page this tab shows after the callback —
+ * today only "account created". Same storage and lifetime as the session; it
+ * is read once and removed, so a reload never repeats it.
+ */
+const NOTICE_KEY = "ksor.auth.notice";
+
+export interface AuthNotice {
+  readonly kind: "account-created";
+  /** Name or email to greet, when the token carried one. */
+  readonly who: string | null;
+}
+
+export function setAuthNotice(notice: AuthNotice): void {
+  try {
+    sessionStorage.setItem(NOTICE_KEY, JSON.stringify(notice));
+  } catch {
+    /* storage unavailable: the reader is still signed in, just not told so */
+  }
+}
+
+export function takeAuthNotice(): AuthNotice | null {
+  try {
+    const raw = sessionStorage.getItem(NOTICE_KEY);
+    sessionStorage.removeItem(NOTICE_KEY);
+    if (raw === null) return null;
+    const parsed = JSON.parse(raw) as Partial<AuthNotice>;
+    if (parsed.kind !== "account-created") return null;
+    return {
+      kind: "account-created",
+      who: typeof parsed.who === "string" ? parsed.who : null,
+    };
+  } catch {
+    return null;
+  }
+}

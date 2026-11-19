@@ -8,7 +8,7 @@
 import { authConfig, OAUTH_SCOPE, type AuthConfig } from "./config";
 import { discover } from "./discovery";
 import { createPkcePair, createState } from "./pkce";
-import { clearSession, readSession, writeSession, type Session } from "./session";
+import { clearSession, readSession, setAuthNotice, writeSession, type Session } from "./session";
 
 /**
  * The verifier and state, held across the redirect.
@@ -17,15 +17,66 @@ import { clearSession, readSession, writeSession, type Session } from "./session
  * comes back to a fresh page load, so anything in memory is gone. It is also
  * not `localStorage` — this is single-flow, single-tab state that should not
  * outlive the tab that started it.
+ *
+ * Keyed BY STATE, holding the last few attempts, not just one. With a single
+ * slot, a second "Sign in" click in the same tab (or Back to the site and
+ * Sign in again while the first issuer page was still loading) overwrote the
+ * first attempt's state; the issuer then answered the FIRST attempt and the
+ * callback reported "Sign-in could not be verified" although the reader had
+ * signed in fine (reported by the owner, 2026-11-19). Every attempt this tab
+ * started can now complete; one from anywhere else still cannot.
  */
 const PENDING = "ksor.oauth.pending";
+const MAX_PENDING = 5;
 
 interface Pending {
   readonly verifier: string;
   readonly state: string;
   /** Where the reader was, so sign-in returns them there. */
   readonly returnTo: string;
+  /** Started from "Create account" (screen_hint=signup). */
+  readonly signup?: boolean;
 }
+
+function readPending(): Pending[] {
+  try {
+    const raw = sessionStorage.getItem(PENDING);
+    if (raw === null) return [];
+    const parsed: unknown = JSON.parse(raw);
+    // Older builds stored one object, not a list.
+    const list = Array.isArray(parsed) ? parsed : [parsed];
+    return list.filter(
+      (p): p is Pending =>
+        typeof p === "object" && p !== null && typeof (p as Pending).state === "string" && typeof (p as Pending).verifier === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
+function clearPending(): void {
+  try {
+    sessionStorage.removeItem(PENDING);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+/**
+ * Epoch ms of the last start, so a double click does not start two flows.
+ * A time window, not a boolean: a boolean set before `location.assign` would
+ * survive in the back-forward cache, and Back would return to a button that
+ * never works again.
+ */
+let lastStart = 0;
+const START_WINDOW_MS = 3000;
+
+/**
+ * The custom claim an Auth0 post-login Action may set on the id_token when this
+ * is the user's FIRST login (`event.stats.logins_count === 1`). Optional: when
+ * the tenant does not send it, only "Create account" sign-ups are announced.
+ */
+const FIRST_LOGIN_CLAIM = "https://soc-worker/first_login";
 
 /**
  * Send the reader to the issuer. Returns only if it could not start.
@@ -39,14 +90,20 @@ interface Pending {
 export async function beginSignIn(returnTo: string, options: { signup?: boolean } = {}): Promise<void> {
   const config: AuthConfig | null = authConfig;
   if (config === null) return;
+  const now = Date.now();
+  if (now - lastStart < START_WINDOW_MS) return;
+  lastStart = now;
 
   const { verifier, challenge } = await createPkcePair();
   const state = createState();
-  const pending: Pending = { verifier, state, returnTo };
-  sessionStorage.setItem(PENDING, JSON.stringify(pending));
+  const pending: Pending = { verifier, state, returnTo, ...(options.signup === true ? { signup: true } : {}) };
+  sessionStorage.setItem(PENDING, JSON.stringify([...readPending(), pending].slice(-MAX_PENDING)));
 
   const endpoints = await discover(config.issuer);
-  if (endpoints === null) return;
+  if (endpoints === null) {
+    lastStart = 0;
+    return;
+  }
 
   const url = new URL(endpoints.authorization_endpoint);
   url.searchParams.set("response_type", "code");
@@ -79,6 +136,7 @@ interface IdClaims {
   readonly sub?: unknown;
   readonly name?: unknown;
   readonly email?: unknown;
+  readonly [FIRST_LOGIN_CLAIM]?: unknown;
 }
 
 /** Decode a JWT payload WITHOUT verifying it. Read the caveat before using. */
@@ -111,22 +169,32 @@ export async function completeSignIn(params: URLSearchParams): Promise<CallbackR
   const config: AuthConfig | null = authConfig;
   if (config === null) return { ok: false, reason: "This record does not offer sign-in." };
 
+  // Read once and clear on EVERY outcome, errors included, so a failed attempt
+  // never leaves stale state behind for the next one.
+  const attempts = readPending();
+  clearPending();
+
   const issuerError = params.get("error");
   if (issuerError !== null) {
+    if (issuerError === "access_denied") {
+      return {
+        ok: false,
+        reason:
+          "The sign-in page was closed or its permission request was not accepted. Sign in again and choose Accept.",
+      };
+    }
     return { ok: false, reason: params.get("error_description") ?? issuerError };
   }
 
-  const raw = sessionStorage.getItem(PENDING);
-  sessionStorage.removeItem(PENDING);
-  if (raw === null) {
-    return { ok: false, reason: "This sign-in did not start here. Try again from the site." };
+  if (attempts.length === 0) {
+    return { ok: false, reason: "This sign-in did not start in this tab. Sign in again from here." };
   }
-  const pending = JSON.parse(raw) as Pending;
 
-  // CSRF: the state must be the one this browser generated. Checked before the
-  // code is sent anywhere, so a planted code is never redeemed.
-  if (params.get("state") !== pending.state) {
-    return { ok: false, reason: "Sign-in could not be verified. Try again." };
+  // CSRF: the state must be one this tab generated. Checked before the code is
+  // sent anywhere, so a planted code is never redeemed.
+  const pending = attempts.find((p) => p.state === params.get("state"));
+  if (pending === undefined) {
+    return { ok: false, reason: "Sign-in could not be verified (it was started in another tab). Sign in again." };
   }
   const code = params.get("code");
   if (code === null) return { ok: false, reason: "The issuer returned no authorization code." };
@@ -168,6 +236,15 @@ export async function completeSignIn(params: URLSearchParams): Promise<CallbackR
     idToken: str(token.id_token),
   };
   writeSession(session);
+
+  // "Account created" notice. Auth0 signs a new account straight in, so
+  // without this the reader sees no sign that sign-up worked. The claim wins
+  // when the tenant sends it (it also covers a sign-up started from the
+  // issuer's own "Sign up" link); otherwise "Create account" is the signal.
+  const firstLogin = claims?.[FIRST_LOGIN_CLAIM];
+  const created = typeof firstLogin === "boolean" ? firstLogin : pending.signup === true;
+  if (created) setAuthNotice({ kind: "account-created", who: session.name ?? session.email });
+
   return { ok: true, returnTo: pending.returnTo };
 }
 

@@ -11,7 +11,12 @@
 
 import { useEffect, useState } from "react";
 
-import { completeSignIn, type CallbackResult } from "@/lib/auth/flow";
+import { Button } from "@/components/ui/button";
+import {
+  beginSignIn,
+  completeSignIn,
+  type CallbackResult,
+} from "@/lib/auth/flow";
 
 /**
  * ONE exchange per page load. React StrictMode (dev) runs effects twice: the
@@ -53,9 +58,21 @@ export default function CallbackPage(): React.ReactElement {
         <>
           <h1 className="text-lg font-semibold">Sign-in did not complete</h1>
           <p className="text-muted-foreground text-sm">{error}</p>
-          <a className="text-sm underline underline-offset-4" href="/">
-            Back to the record
-          </a>
+          <div className="flex items-center justify-center gap-4">
+            <Button
+              size="sm"
+              onClick={() => {
+                // The page the reader started from is not known here (the
+                // failed attempt's state is already cleared), so return home.
+                void beginSignIn("/");
+              }}
+            >
+              Sign in again
+            </Button>
+            <a className="text-sm underline underline-offset-4" href="/">
+              Back to the record
+            </a>
+          </div>
         </>
       )}
     </main>
