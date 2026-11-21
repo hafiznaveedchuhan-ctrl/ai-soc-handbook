@@ -613,3 +613,55 @@ Naveed tests sign-up live → merge PR #30 → soc-worker local end-to-end (§6.
 
 ### Naveed's manual actions needed
 - Test sign-up with a new email; merge PR #30; start soc-worker; rotate keys pasted in chat earlier.
+
+## Session 7 — END block (2026-11-21)
+**Last updated:** 2026-11-21, session 7. NO code changes this session (questions + handoff only).
+
+### Done this session
+- Answered Naveed's questions (Roman Urdu, short):
+  1. What Auth0 is and why it is used instead of user accounts in our own Neon: static site has no
+     server; a browser cannot be trusted with DB credentials or password checks; one central login for
+     handbook + soc-worker; no passwords in our DBs (Auth0 hashes them). Corrected his summary: passwords
+     need bcrypt/argon2 (not SHA256); JWT IS still used — Auth0 issues it, the gateway verifies it.
+  2. Real architecture (read-only from ../soc-worker code): browser → Auth0 (token: aud
+     https://soc-worker-api, roles claim) → api-gateway :8000 (verifies JWT, Neon users/notes/audit) →
+     agent-service :8100 (OpenAI) → MCP servers: handbook KSoR :8080/mcp, wazuh-mcp :8101/mcp,
+     enrichment-mcp :8102/mcp. Widget ↔ gateway is plain HTTP/SSE, NOT MCP. Auth0 does identity only.
+     wazuh-mcp runs in FIXTURE mode (40 recorded alerts EV-A001..040); LiveSource (real wazuh-docker)
+     is NOT built yet.
+- Wrote a copy-paste handoff prompt for the soc-worker Claude Code session (what handbook did, what to
+  check there, what is left). It is reproduced in "Exact next step" below.
+
+### Current state (features)
+| Feature | State |
+|---|---|
+| 01–06 | done (HANDOFF — FINAL) |
+| 07 SOC Assistant + Auth0 | ~85%. Handbook side done: widget, Auth0 SPA, sign-up/login/sign-out, PRs #26/#27/#30/#31 merged. Tests mocked only (unit 11/11, e2e 25/25). NOT yet run against the real soc-worker gateway. |
+
+### Auth0 facts (tenant dev-78jlhsubimuljjjn.us.auth0.com)
+- SPA app `ai-soc-handbook`; API `soc-worker-api` identifier `https://soc-worker-api` (the OLD API
+  `soc-worker` has a hidden LEADING SPACE in its identifier → "Service not found"; kept, not deleted).
+- Roles analyst/admin; Naveed's Google user = admin. Action `add-soc-roles`: access-token claim
+  `https://soc-worker/roles`, id-token claim `https://soc-worker/first_login`.
+- Handbook `.env` holds the 5 public NEXT_PUBLIC_* values (API URL http://127.0.0.1:8000).
+
+### Pending / blocked (who acts)
+1. soc-worker end-to-end (in the soc-worker repo, Naveed's other session): gateway config AUTH_MODE=auth0,
+   AUTH0_AUDIENCE=https://soc-worker-api, CORS_ORIGINS += http://localhost:3000; start :8000 :8100 :8101 :8102.
+2. FREE check: widget shows email + admin badge (GET /me).
+3. PAID check only after Naveed's "haan": one /ask, one /triage EV-A001 → paste output in
+   specs/07-soc-assistant/VERIFY.md, close tasks T8/T9.
+4. Production: public gateway deploy + 5 NEXT_PUBLIC_* in Vercel env (redirect
+   https://ai-soc-handbook.vercel.app/auth/callback/) → redeploy (manual deploys).
+5. Wazuh live mode (soc-worker) — not built.
+6. Optional (Naveed): delete old Auth0 API `soc-worker`; rename the Auth0 application.
+7. Naveed: rotate API keys pasted in chat earlier.
+
+### Exact next step
+In the handbook repo: start `npm run serve` (MCP :8080) and `npm run dev` (:3000). Then work in the
+soc-worker repo (its own Claude Code session) on items 1–3 above. Back in this repo only for VERIFY.md
+(item 3) and Vercel env/redeploy (item 4).
+
+### Rules carried forward
+Roman Urdu, short, baby steps; no paid call without "haan"; push only on "push"; check a PR is OPEN
+before pushing to its branch; never print .env values; ../soc-worker is read-only from this repo.
