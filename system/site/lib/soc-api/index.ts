@@ -12,6 +12,7 @@
  */
 
 import type {
+  AlertList,
   ApiErrorKind,
   AskFinalEvent,
   AskStatusEvent,
@@ -51,6 +52,8 @@ export function friendlyMessage(kind: ApiErrorKind, detail = ""): string {
       return "Too many requests right now. Please wait a minute and try again.";
     case "server":
       return "The assistant had a problem. Please try again.";
+    case "unavailable":
+      return "Wazuh lab is not running (soc-worker: make up-live).";
     case "network":
       return "Cannot reach the assistant. Check your connection and try again.";
     case "aborted":
@@ -132,6 +135,48 @@ async function call<T>(options: ApiOptions, path: string, init: RequestInit = {}
 
 export function getMe(options: ApiOptions): Promise<Me> {
   return call<Me>(options, "/me");
+}
+
+export interface AlertQuery {
+  /** 1–720. */
+  readonly hours?: number;
+  /** 0–15. */
+  readonly minLevel?: number;
+  /** 1–100. */
+  readonly limit?: number;
+}
+
+/**
+ * GET /alerts — recent lab alerts for the Triage list. FREE: no LLM call.
+ * A 502 here means the Wazuh lab is down, so it becomes "unavailable" (other
+ * endpoints keep "server" for 5xx).
+ */
+export async function listAlerts(options: ApiOptions, query: AlertQuery = {}): Promise<AlertList> {
+  const params = new URLSearchParams({
+    hours: String(query.hours ?? 24),
+    min_level: String(query.minLevel ?? 3),
+    limit: String(query.limit ?? 20),
+  });
+  let list: AlertList;
+  try {
+    list = await call<AlertList>(options, `/alerts?${params.toString()}`);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 502) {
+      throw new ApiError("unavailable", friendlyMessage("unavailable"), 502);
+    }
+    throw error;
+  }
+  if (!Array.isArray((list as { alerts?: unknown } | null)?.alerts)) {
+    throw new ApiError("protocol", friendlyMessage("protocol"));
+  }
+  return list;
+}
+
+/** Badge tone for a Wazuh rule level: >= 10 high (red), 7–9 medium (amber), else low (grey). */
+export function levelTone(level: number): "high" | "medium" | "low" {
+  if (level >= 10) return "high";
+  if (level >= 7) return "medium";
+  return "low";
 }
 
 export function runTriage(
@@ -287,12 +332,20 @@ export function citationHref(stableId: string): string | null {
   return m === null ? null : `/docs/${m[1]}/`;
 }
 
-/** EV-A001 … EV-A040 (the lab's alert set). Returns the normalised id or null. */
+/**
+ * An alert id the gateway accepts, or null.
+ * - Fixture ids: EV-A001 … EV-A040 (normalised to upper case); any other "EV-…" is a typo → null.
+ * - Live Wazuh ids (e.g. 1795675687.6788): the gateway's own rule, [A-Za-z0-9._-]{1,64}.
+ */
 export function normaliseAlertId(input: string): string | null {
-  const m = /^EV-A(\d{3})$/i.exec(input.trim());
-  if (m === null) return null;
-  const n = Number(m[1]);
-  return n >= 1 && n <= 40 ? `EV-A${m[1]}` : null;
+  const id = input.trim();
+  if (/^EV-/i.test(id)) {
+    const m = /^EV-A(\d{3})$/i.exec(id);
+    if (m === null) return null;
+    const n = Number(m[1]);
+    return n >= 1 && n <= 40 ? `EV-A${m[1]}` : null;
+  }
+  return /^[A-Za-z0-9._-]{1,64}$/.test(id) ? id : null;
 }
 
 /** The exact decline text the gateway returns for out-of-scope questions. */

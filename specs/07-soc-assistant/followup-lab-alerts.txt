@@ -1,0 +1,51 @@
+FEATURE 07 FOLLOW-UP — "Recent lab alerts" list + hide Triage for role `user`
+Branch: feat/07-lab-alerts (from main d3a88ac). Source: soc-worker session 6 handoff, 2026-11-26
+(feature 12, ADR-0013 + ADR-0014). soc-worker is READ ONLY from this repo.
+
+═══ SPEC ═══════════════════════════════════════════════════════════════════════════════════
+Gateway facts (read from ../soc-worker api_gateway/app.py + auth.py, not guessed):
+- GET /alerts?hours=24&min_level=3&limit=20, Bearer token. FREE (no LLM call).
+  200 {"count": n, "alerts": [{id, timestamp, rule_id, rule_level, rule_description, agent_name}]}
+  403 role `user` ("this action needs the analyst role") · 422 bad range · 502 "alerts unavailable"
+  (Wazuh lab down) · 429 rate limit (it uses the same per-user limiter as triage).
+- /me role is now one of "user" | "analyst" | "admin" ("user" = signed in, no SOC role, ADR-0013).
+- POST /triage/{alert_id} accepts any id matching [A-Za-z0-9._-]{1,64}.
+
+S1  Triage tab, above the alert-id input: a "Recent lab alerts" list (last 24 h, level >= 3, 20 rows).
+    Row = local time · level badge (>=10 red, 7-9 amber, else grey) · rule_id · description · agent_name.
+S2  Clicking a row ONLY fills the alert-id input (and focuses it). It never starts a triage (paid).
+S3  A "Refresh" button. Loads once when the Triage tab is first opened; no auto-polling.
+S4  Errors: 403 → list hidden · 502 → "Wazuh lab is not running (soc-worker: make up-live)" ·
+    anything else → the existing ErrorNotice. Empty list → "No lab alerts in the last 24 hours."
+S5  Role `user`: the Triage tab is HIDDEN (only Ask shows), with one muted line under the tabs:
+    "Triage needs the analyst role." Ask stays for everyone. Role badge shows "user".
+S6  BUG FOUND WHILE READING: the alert-id input today only accepts EV-A001..EV-A040 (fixture mode).
+    A LIVE id like 1795675687.6788 is rejected, so S2 would fill an input the Run button refuses.
+    Fix: accept EV-Axxx (normalised to upper case, as today) OR any id matching the gateway's own
+    rule [A-Za-z0-9._-]{1,64}. Hint text becomes "Pick a lab alert above, or type its id."
+
+Out of scope: auto-refresh, filters UI (hours/level pickers), alert detail view, any paid call.
+
+═══ PLAN ═══════════════════════════════════════════════════════════════════════════════════
+- lib/soc-api/types.ts: Role += "user"; LabAlert, AlertList; ApiErrorKind += "unavailable" (502 only
+  for /alerts — mapped inside listAlerts so other endpoints keep "server").
+- lib/soc-api/index.ts: listAlerts(options, {hours, minLevel, limit}) → GET /alerts?…; levelTone(level)
+  → "high" | "medium" | "low"; normaliseAlertId widened (S6).
+- components/assistant/alert-list.tsx (new, small): fetch on mount, Refresh, rows as buttons
+  (keyboard + screen reader friendly), onPick(id) callback.
+- triage-tab.tsx: render <AlertList onPick=…> above the form; input ref for focus.
+- panel.tsx: Tabs gets the role; `user` → only Ask + the muted line.
+- Tests (mocked, free): unit (listAlerts URL/params, 502 → unavailable, 403, levelTone, wider ids);
+  Playwright: list renders; click fills input and NO /triage request; 403 hides list; 502 lab hint;
+  role `user` → no Triage tab. New fixtures: alerts-live.json, me-user.json.
+
+═══ TASKS ══════════════════════════════════════════════════════════════════════════════════
+[x] A0  This file → STOP for Naveed "approved".
+[x] A1  types + client (listAlerts, levelTone, wider alert id) + unit tests. Verify: test:unit, tsc.
+[x] A2  AlertList component + Triage tab wiring. Verify: tsc, look in dev (mocked).
+[x] A3  Role `user` hides Triage tab. Verify: tsc.
+[x] A4  Playwright mocked tests + fixtures. Verify: test:assistant all green.
+        (done 2026-11-26: unit 14/14, e2e 32 passed / 1 skipped, tsc clean — run in a scratch worktree)
+[ ] A5  Commit (small commits), progress.md block. Push + PR ONLY on Naveed's "push".
+[ ] A6  (free, live) With soc-worker `make up-live` + gateway :8000: list shows real alerts in the
+        widget. No /triage click without "haan".
