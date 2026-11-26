@@ -5,13 +5,29 @@
  * Types only — this file has no runtime code, so `node --test` can strip it.
  */
 
-export type Role = "analyst" | "admin";
+/** "user" = signed in with no SOC role: Ask only, no Triage (soc-worker ADR-0013). */
+export type Role = "user" | "analyst" | "admin";
 
 export interface Me {
   readonly id: number;
   readonly sub: string;
   readonly email: string | null;
   readonly role: Role | "";
+}
+
+/** One row of GET /alerts — a summary only (no full_log). `id` is what POST /triage/{id} takes. */
+export interface LabAlert {
+  readonly id: string;
+  readonly timestamp: string;
+  readonly rule_id: string;
+  readonly rule_level: number;
+  readonly rule_description: string;
+  readonly agent_name: string;
+}
+
+export interface AlertList {
+  readonly count: number;
+  readonly alerts: readonly LabAlert[];
 }
 
 export interface WebSource {
@@ -100,6 +116,7 @@ export type ApiErrorKind =
   | "invalid" // 422
   | "rate_limited" // 429
   | "server" // 5xx
+  | "unavailable" // 502 from GET /alerts — the Wazuh lab is not running
   | "network" // fetch failed / offline / CORS
   | "aborted" // the user cancelled
   | "protocol" // the response was not what the API promises

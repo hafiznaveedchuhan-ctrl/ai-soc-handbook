@@ -114,7 +114,7 @@ test("Triage: id validation, note, and all three human decisions", async ({ page
   await page.getByRole("tab", { name: "Triage" }).click();
   const id = page.getByLabel("Alert id");
   await id.fill("EV-A099");
-  await expect(page.getByText("Use an id from EV-A001 to EV-A040.")).toBeVisible();
+  await expect(page.getByText("Not a valid alert id.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Run triage" })).toBeDisabled();
   await id.fill("ev-a001");
   await page.getByLabel("Analyst context").fill("user is on leave");
@@ -366,4 +366,111 @@ test("navbar Create account: opens the sign-up form directly and returns with 'A
   expect(u.searchParams.get("screen_hint")).toBe("signup");
   await page.waitForURL((url) => url.pathname === DOC);
   await expect(page.getByTestId("auth-notice")).toContainText("Account created");
+});
+
+// ── Recent lab alerts + role `user` (specs/07-soc-assistant/followup-lab-alerts.txt) ──────────
+
+async function openTriage(page: Page): Promise<void> {
+  await page.goto(DOC);
+  await openPanel(page);
+  await page.getByRole("tab", { name: "Triage" }).click();
+}
+
+test("lab alerts: not fetched until the Triage tab is opened, then listed with level badges", async ({ page }) => {
+  await signIn(page);
+  const calls = await mockApi(page);
+  await page.goto(DOC);
+  await openPanel(page);
+  await expect(page.getByRole("tab", { name: "Triage" })).toBeVisible();
+  expect(calls.filter((c) => c.path === "/alerts")).toHaveLength(0);
+
+  await page.getByRole("tab", { name: "Triage" }).click();
+  const rows = page.getByTestId("lab-alert");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText("5712");
+  await expect(rows.nth(0)).toContainText("sshd: brute force");
+  await expect(rows.nth(0)).toContainText("lab-target");
+  await expect(rows.nth(0).locator("[data-tone]")).toHaveAttribute("data-tone", "high");
+  await expect(rows.nth(1).locator("[data-tone]")).toHaveAttribute("data-tone", "low");
+  await expect(rows.nth(2).locator("[data-tone]")).toHaveAttribute("data-tone", "medium");
+  const req = calls.find((c) => c.path === "/alerts");
+  expect(req?.method).toBe("GET");
+  expect(req?.auth).toBe("Bearer test-access-token");
+});
+
+test("lab alerts: clicking a row fills the id and does NOT start a triage", async ({ page }) => {
+  await signIn(page);
+  const calls = await mockApi(page);
+  await openTriage(page);
+  await page.getByTestId("lab-alert").first().click();
+  await expect(page.getByLabel("Alert id")).toHaveValue("1795675687.6788");
+  await expect(page.getByLabel("Alert id")).toBeFocused();
+  await expect(page.getByTestId("lab-alert").first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Run triage" })).toBeEnabled();
+  await page.waitForTimeout(300);
+  expect(calls.filter((c) => c.path.startsWith("/triage/"))).toHaveLength(0);
+
+  // Only the analyst's own click on Run triage spends money.
+  await page.getByRole("button", { name: "Run triage" }).click();
+  await expect(page.getByTestId("triage-note")).toBeVisible();
+  expect(calls.filter((c) => c.path.startsWith("/triage/")).map((c) => c.path)).toEqual(["/triage/1795675687.6788"]);
+});
+
+test("lab alerts: Refresh fetches again; nothing polls on its own", async ({ page }) => {
+  await signIn(page);
+  const calls = await mockApi(page);
+  await openTriage(page);
+  await expect(page.getByTestId("lab-alert")).toHaveCount(3);
+  await page.waitForTimeout(1500);
+  expect(calls.filter((c) => c.path === "/alerts")).toHaveLength(1);
+  await page.getByTestId("lab-alerts").getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByTestId("lab-alert")).toHaveCount(3);
+  expect(calls.filter((c) => c.path === "/alerts")).toHaveLength(2);
+});
+
+test("lab alerts: 403 hides the list, the id input still works", async ({ page }) => {
+  await signIn(page);
+  await mockApi(page, { "/alerts": status(403, "this action needs the analyst role") });
+  await openTriage(page);
+  await expect(page.getByLabel("Alert id")).toBeVisible();
+  await expect(page.getByTestId("lab-alerts")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("lab alerts: 502 shows the 'lab is not running' hint", async ({ page }) => {
+  await signIn(page);
+  await mockApi(page, { "/alerts": status(502, "alerts unavailable") });
+  await openTriage(page);
+  await expect(page.getByTestId("lab-alerts-down")).toHaveText("Wazuh lab is not running (soc-worker: make up-live).");
+});
+
+test("lab alerts: other errors use the usual error notice; empty list says so", async ({ page }) => {
+  await signIn(page);
+  await mockApi(page, { "/alerts": status(500, "boom") });
+  await openTriage(page);
+  await expect(page.getByTestId("lab-alerts").getByRole("alert")).toHaveAttribute("data-error-kind", "server");
+
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await mockApi(page, {
+    "/alerts": (route) => route.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: '{"count":0,"alerts":[]}' }),
+  });
+  await page.getByTestId("lab-alerts").getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("No lab alerts in the last 24 hours.")).toBeVisible();
+});
+
+test("role user: Ask only — no Triage tab, no /alerts call, a 'needs the analyst role' line", async ({ page }) => {
+  await signIn(page);
+  const calls = await mockApi(page, {
+    "/me": (route) => route.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: fixture("me-user.json") }),
+  });
+  await page.goto(DOC);
+  await openPanel(page);
+  await expect(page.getByTestId("assistant-role")).toHaveText("user");
+  await expect(page.getByRole("tab", { name: "Ask" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Triage" })).toHaveCount(0);
+  await expect(page.getByTestId("triage-needs-role")).toHaveText("Triage needs the analyst role.");
+  await page.getByRole("tab", { name: "Ask" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Ask" })).toBeFocused();
+  expect(calls.filter((c) => c.path === "/alerts" || c.path.startsWith("/triage/"))).toHaveLength(0);
 });

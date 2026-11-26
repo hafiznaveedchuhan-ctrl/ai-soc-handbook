@@ -1,0 +1,29 @@
+{
+ "count": 3,
+ "alerts": [
+  {
+   "id": "1795675687.6788",
+   "timestamp": "2026-11-26T06:48:31.120Z",
+   "rule_id": "5712",
+   "rule_level": 10,
+   "rule_description": "sshd: brute force trying to get access to the system. Non existent user.",
+   "agent_name": "lab-target"
+  },
+  {
+   "id": "1795675601.5120",
+   "timestamp": "2026-11-26T06:46:41.002Z",
+   "rule_id": "5710",
+   "rule_level": 5,
+   "rule_description": "sshd: Attempt to login using a non-existent user",
+   "agent_name": "lab-target"
+  },
+  {
+   "id": "1795675500.4100",
+   "timestamp": "2026-11-26T06:45:00.500Z",
+   "rule_id": "5503",
+   "rule_level": 7,
+   "rule_description": "PAM: User login failed.",
+   "agent_name": "lab-target"
+  }
+ ]
+}
