@@ -76,7 +76,7 @@ export default function AssistantPanel({
               <ErrorNotice error={me.error} />
             </div>
           ) : me.state === "ok" ? (
-            <Tabs session={session} />
+            <Tabs session={session} canTriage={me.me.role === "analyst" || me.me.role === "admin"} />
           ) : (
             <Centered>Checking your access…</Centered>
           )}
@@ -143,13 +143,26 @@ function AccountBar({ session, me }: { session: Session | null; me: MeState }): 
   );
 }
 
-function Tabs({ session }: { session: Session }): ReactElement {
-  const [tab, setTab] = useState<TabId>("ask");
+/**
+ * Ask is for everyone signed in. Triage needs the analyst or admin role
+ * (soc-worker ADR-0013): for anyone else the tab is not rendered at all, and
+ * one muted line says why.
+ */
+function Tabs({ session, canTriage }: { session: Session; canTriage: boolean }): ReactElement {
+  const [tab, setTabState] = useState<TabId>("ask");
+  // Triage mounts the first time it is opened (its alert list fetches on mount), then stays mounted.
+  const [triageOpened, setTriageOpened] = useState(false);
+  const setTab = (next: TabId): void => {
+    if (next === "triage") setTriageOpened(true);
+    setTabState(next);
+  };
   const base = useId();
-  const tabs: { id: TabId; label: string }[] = [
-    { id: "ask", label: "Ask" },
-    { id: "triage", label: "Triage" },
-  ];
+  const tabs: { id: TabId; label: string }[] = canTriage
+    ? [
+        { id: "ask", label: "Ask" },
+        { id: "triage", label: "Triage" },
+      ]
+    : [{ id: "ask", label: "Ask" }];
   return (
     <>
       <div role="tablist" aria-label="Assistant mode" className="flex gap-1 border-b px-4 pt-2">
@@ -164,7 +177,7 @@ function Tabs({ session }: { session: Session }): ReactElement {
             tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
             onKeyDown={(e) => {
-              if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+              if (canTriage && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
                 const next: TabId = tab === "ask" ? "triage" : "ask";
                 setTab(next);
                 document.getElementById(`${base}-tab-${next}`)?.focus();
@@ -181,7 +194,12 @@ function Tabs({ session }: { session: Session }): ReactElement {
           </button>
         ))}
       </div>
-      {/* Both panels stay mounted so switching tabs never loses work. */}
+      {!canTriage ? (
+        <p data-testid="triage-needs-role" className="text-muted-foreground border-b px-4 py-1.5 text-xs">
+          Triage needs the analyst role.
+        </p>
+      ) : null}
+      {/* Once opened, both panels stay mounted so switching tabs never loses work. */}
       <div
         role="tabpanel"
         id={`${base}-panel-ask`}
@@ -191,15 +209,17 @@ function Tabs({ session }: { session: Session }): ReactElement {
       >
         <AskTab session={session} />
       </div>
-      <div
-        role="tabpanel"
-        id={`${base}-panel-triage`}
-        aria-labelledby={`${base}-tab-triage`}
-        hidden={tab !== "triage"}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <TriageTab session={session} />
-      </div>
+      {canTriage ? (
+        <div
+          role="tabpanel"
+          id={`${base}-panel-triage`}
+          aria-labelledby={`${base}-tab-triage`}
+          hidden={tab !== "triage"}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          {triageOpened ? <TriageTab session={session} /> : null}
+        </div>
+      ) : null}
     </>
   );
 }

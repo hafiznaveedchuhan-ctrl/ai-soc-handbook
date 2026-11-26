@@ -23,7 +23,7 @@ interface Captured {
 
 export type Handler = (route: Route, path: string, body: unknown) => Promise<void> | void;
 
-/** Mock the gateway. Default answers: /me analyst, /ask final, /triage note, decisions echo. */
+/** Mock the gateway. Default answers: /me analyst, /alerts 3 live alerts, /ask final, /triage note, decisions echo. */
 export async function mockApi(page: Page, overrides: Record<string, Handler> = {}): Promise<Captured[]> {
   const calls: Captured[] = [];
   await page.route(`${API}/**`, async (route) => {
@@ -36,6 +36,7 @@ export async function mockApi(page: Page, overrides: Record<string, Handler> = {
     const key = Object.keys(overrides).find((k) => p === k || (k.endsWith("*") && p.startsWith(k.slice(0, -1))));
     if (key !== undefined) return overrides[key]!(route, p, body);
     if (p === "/me") return route.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: fixture("me-analyst.json") });
+    if (p === "/alerts") return route.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: fixture("alerts-live.json") });
     if (p === "/ask") return route.fulfill({ status: 200, headers: CORS, contentType: "text/event-stream", body: fixture("ask-final.sse") });
     if (p.startsWith("/triage/")) return route.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: fixture("triage-ev-a001.json") });
     const m = /^\/notes\/(\d+)\/decision$/.exec(p);

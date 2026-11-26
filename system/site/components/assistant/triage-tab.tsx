@@ -11,6 +11,7 @@
 import { BookOpen, CheckCircle2, Loader2, Pencil, Play, Siren, Square } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from "react";
 
+import { AlertList } from "@/components/assistant/alert-list";
 import { ErrorNotice, useApiOptions } from "@/components/assistant/shared";
 import Link from "@/components/link";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +40,7 @@ export function TriageTab({ session }: { session: Session }): ReactElement {
   const [result, setResult] = useState<TriageResult | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const alertInputRef = useRef<HTMLInputElement | null>(null);
 
   const alertId = normaliseAlertId(alertInput);
   const invalid = alertInput.trim() !== "" && alertId === null;
@@ -71,15 +73,25 @@ export function TriageTab({ session }: { session: Session }): ReactElement {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <AlertList
+        session={session}
+        selectedId={alertId}
+        onPick={(id) => {
+          if (running !== null) return;
+          setAlertInput(id);
+          alertInputRef.current?.focus();
+        }}
+      />
       <form onSubmit={(e) => void start(e)} className="flex flex-col gap-2">
         <label htmlFor="triage-alert" className="text-sm font-medium">
           Alert id
         </label>
         <input
           id="triage-alert"
+          ref={alertInputRef}
           value={alertInput}
           onChange={(e) => setAlertInput(e.target.value)}
-          placeholder="EV-A001 … EV-A040"
+          placeholder="e.g. 1795675687.6788 or EV-A001"
           autoComplete="off"
           aria-invalid={invalid}
           aria-describedby="triage-alert-hint"
@@ -87,7 +99,9 @@ export function TriageTab({ session }: { session: Session }): ReactElement {
           className="border-input bg-background focus-visible:ring-ring/50 aria-invalid:border-destructive rounded-md border px-3 py-2 font-mono text-sm outline-none focus-visible:ring-[3px]"
         />
         <p id="triage-alert-hint" className={invalid ? "text-destructive text-xs" : "text-muted-foreground text-xs"}>
-          {invalid ? "Use an id from EV-A001 to EV-A040." : "Lab alerts EV-A001 to EV-A040."}
+          {invalid
+            ? "Not a valid alert id. Pick one from the list above, or use EV-A001 to EV-A040."
+            : "Pick a lab alert above, or type its id."}
         </p>
         <label htmlFor="triage-context" className="text-sm font-medium">
           Analyst context <span className="text-muted-foreground font-normal">(optional)</span>

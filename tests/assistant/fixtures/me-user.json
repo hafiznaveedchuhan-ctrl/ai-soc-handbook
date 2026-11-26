@@ -1,0 +1,6 @@
+{
+ "id": 8,
+ "sub": "auth0|test-reader",
+ "email": "reader@example.test",
+ "role": "user"
+}
