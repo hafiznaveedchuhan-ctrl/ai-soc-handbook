@@ -46,6 +46,6 @@ Out of scope: auto-refresh, filters UI (hours/level pickers), alert detail view,
 [x] A3  Role `user` hides Triage tab. Verify: tsc.
 [x] A4  Playwright mocked tests + fixtures. Verify: test:assistant all green.
         (done 2026-11-26: unit 14/14, e2e 32 passed / 1 skipped, tsc clean — run in a scratch worktree)
-[ ] A5  Commit (small commits), progress.md block. Push + PR ONLY on Naveed's "push".
+[x] A5  Commit (small commits), progress.md block. Push + PR ONLY on Naveed's "push".
 [ ] A6  (free, live) With soc-worker `make up-live` + gateway :8000: list shows real alerts in the
         widget. No /triage click without "haan".
