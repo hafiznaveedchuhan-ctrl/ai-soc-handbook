@@ -2,9 +2,9 @@
 type: Standard
 title: "Defending AI agents — controls that limit a manipulated agent"
 description: "The defensive controls for AI agents, ordered by how much they reduce damage — least functionality and least privilege, human approval, authorization outside the model, treating model output as untrusted, keeping secrets and controls out of the system prompt, restricting tools on untrusted data, isolation, memory hardening, logging and testing — from OWASP LLM01, LLM02, LLM05, LLM06, LLM07 and MITRE ATLAS mitigations."
-status: draft
+status: stable
 order: 1503
-generated: { by: "claude-opus/5.5", at: 2026-12-23T10:11:43Z }
+generated: { by: "claude-opus/5.5", at: 2026-12-23T10:19:32Z }
 sources:
   - id: owasp-llm06
     title: "OWASP Top 10 for LLM Applications 2025 — LLM06 Excessive Agency"
@@ -27,6 +27,7 @@ sources:
 ksor:
   audience: [public]
   owner: human:naveed
+  approval: { by: "human:naveed", at: 2026-12-23T10:33:16Z }
 ---
 
 > [!NOTE]

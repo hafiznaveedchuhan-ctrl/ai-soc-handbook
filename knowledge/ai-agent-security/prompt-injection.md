@@ -2,9 +2,9 @@
 type: Definition
 title: "Prompt injection — direct, indirect and triggered"
 description: "What prompt injection is, how direct, indirect and triggered injections reach a model, the ways attackers hide them, what a successful injection can do to an AI agent, and the nine attack scenarios OWASP documents — mapped to MITRE ATLAS AML.T0051, AML.T0054 and AML.T0068."
-status: draft
+status: stable
 order: 1501
-generated: { by: "claude-opus/5.5", at: 2026-12-23T10:11:43Z }
+generated: { by: "claude-opus/5.5", at: 2026-12-23T10:19:32Z }
 sources:
   - id: owasp-llm01
     title: "OWASP Top 10 for LLM Applications 2025 — LLM01 Prompt Injection"
@@ -24,6 +24,7 @@ sources:
 ksor:
   audience: [public]
   owner: human:naveed
+  approval: { by: "human:naveed", at: 2026-12-23T10:33:16Z }
 ---
 
 > [!NOTE]
