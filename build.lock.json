@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "build_id": "sha256:e81241630640d664ea98b23db86db2898d0f8ffd73e8306c410410b9b5904dac",
+  "build_id": "sha256:563d49724aadbcef57867c388f2e938fac1ddae6dbd99c94ed530bc141047eed",
   "ksor_version": "0.0.61",
   "okf": {
     "version": "0.2",
@@ -8,8 +8,8 @@
     "spec_sha256": "26aa5da029278939f914e578107242d9607d4f2dc5fe153272b82f9ed1030101"
   },
   "source_commit": "01acbf6e315a77915f0312ff0be3abf594395590",
-  "dirty": false,
-  "as_of": "2026-11-18T06:50:49.232Z",
+  "dirty": true,
+  "as_of": "2026-12-23T10:17:47.275Z",
   "drafts": "hidden",
   "instance_sha256": "f8bd65ce88186ffed04d604857a1fd2b487cfea6740548aaf4b07c6d0e0d53ae",
   "policy_sha256": "3f87e224caee77e6d0c4efb564faf933e5386959ade9f08db7b5cb615ebefebd",
@@ -25,6 +25,69 @@
     }
   },
   "documents": [
+    {
+      "path": "ai-agent-security/agent-attack-techniques.md",
+      "sha256": "606f3e6193af3fef5233dfcb5dd61934bc0fbf2c656363cf0ec97f9a30e82274",
+      "status": "draft",
+      "audience": [
+        "public"
+      ],
+      "admitted": []
+    },
+    {
+      "path": "ai-agent-security/agent-supply-chain.md",
+      "sha256": "4b565808e81e9c92af1cd47f381f06286261e1e4d5b534e55610a1928dac8343",
+      "status": "draft",
+      "audience": [
+        "public"
+      ],
+      "admitted": []
+    },
+    {
+      "path": "ai-agent-security/ai-agents-in-the-soc.md",
+      "sha256": "5efff092045806771f04243524d06d3dfe0ff387a9fde428c2ec6fe1b4988995",
+      "status": "draft",
+      "audience": [
+        "public"
+      ],
+      "admitted": []
+    },
+    {
+      "path": "ai-agent-security/defending-ai-agents.md",
+      "sha256": "f34a04c0a4612f24920b8e11cc268b50ecb8995a6d0a20ba85ce2a962aa02f38",
+      "status": "draft",
+      "audience": [
+        "public"
+      ],
+      "admitted": []
+    },
+    {
+      "path": "ai-agent-security/mcp-security.md",
+      "sha256": "f7cacaed6d80661542b2f76c9c01206569ae86d2d73eb43fd90ebabb00dd4ca4",
+      "status": "draft",
+      "audience": [
+        "public"
+      ],
+      "admitted": []
+    },
+    {
+      "path": "ai-agent-security/overview.md",
+      "sha256": "3e80195edc210a126a1f3400dd170afafd072fa5feaf70873cff54aee524372c",
+      "status": "draft",
+      "audience": [
+        "public"
+      ],
+      "admitted": []
+    },
+    {
+      "path": "ai-agent-security/prompt-injection.md",
+      "sha256": "9e11f580656e0e504b8b8288165080e0666b1a15ae29264bd5a4cca54deaebc8",
+      "status": "draft",
+      "audience": [
+        "public"
+      ],
+      "admitted": []
+    },
     {
       "path": "enrichment/ip-reputation-policy.md",
       "sha256": "d22e55ddc3a665d36440274bd62b953180346076c6faf0aa93e51a5484c0560b",
@@ -2502,6 +2565,10 @@
   "assets": [],
   "indexes": [
     {
+      "path": "ai-agent-security/index.md",
+      "sha256": "14b138330df66f8b6ca1831b836a7b612b81b1684dad9b0f1516aada0bf24361"
+    },
+    {
       "path": "enrichment/index.md",
       "sha256": "0e116bd1c67e218a194fec0f5171637bd80a937a0695eca214ca0b4bdac1ed83"
     },
@@ -2511,7 +2578,7 @@
     },
     {
       "path": "index.md",
-      "sha256": "fc626cd2af211e8447f477ef2212f6fc68871420600c31b1a704364221d95840"
+      "sha256": "feed7342ac9aaf7d01e871188e926a3125c19f1a97c9ea1629c21f24d704c526"
     },
     {
       "path": "linux-auth/index.md",
