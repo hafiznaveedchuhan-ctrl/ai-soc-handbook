@@ -18,3 +18,4 @@ okf_version: "0.2"
 * [Sla](sla/)
 * [Networking](networking/)
 * [Soc fundamentals](soc-fundamentals/)
+* [Ai agent security](ai-agent-security/)
