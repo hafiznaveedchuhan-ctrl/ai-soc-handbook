@@ -2,9 +2,9 @@
 type: Standard
 title: "MCP security — what the Model Context Protocol requires"
 description: "The security rules of the Model Context Protocol (specification 2026-07-28) an analyst and an agent builder need — user consent, tools as arbitrary code execution, untrusted tool descriptions, the MUST and SHOULD controls for tool calls, token audience binding and the ban on token passthrough, confused deputy, SSRF, scope minimization, and local MCP server compromise."
-status: draft
+status: stable
 order: 1504
-generated: { by: "claude-opus/5.5", at: 2026-12-23T10:11:43Z }
+generated: { by: "claude-opus/5.5", at: 2026-12-23T10:19:32Z }
 sources:
   - id: mcp-spec-security
     title: "Model Context Protocol specification 2026-07-28 — Security and Trust & Safety"
@@ -24,6 +24,7 @@ sources:
 ksor:
   audience: [public]
   owner: human:naveed
+  approval: { by: "human:naveed", at: 2026-12-23T10:33:16Z }
 ---
 
 > [!NOTE]

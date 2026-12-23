@@ -2,9 +2,9 @@
 type: Document
 title: "AI agents in the SOC — using an agent for triage safely"
 description: "How this SOC uses an AI agent for alert triage without making it an attack path — the agent suggests and a human decides, it holds no write tools, it reads untrusted alert data as data, it answers only from approved handbook pages or abstains — and why overreliance and hallucination (OWASP LLM09) are the risks a human reviewer must catch."
-status: draft
+status: stable
 order: 1506
-generated: { by: "claude-opus/5.5", at: 2026-12-23T10:11:43Z }
+generated: { by: "claude-opus/5.5", at: 2026-12-23T10:19:32Z }
 sources:
   - id: owasp-llm09
     title: "OWASP Top 10 for LLM Applications 2025 — LLM09 Misinformation"
@@ -24,6 +24,7 @@ sources:
 ksor:
   audience: [public]
   owner: human:naveed
+  approval: { by: "human:naveed", at: 2026-12-23T10:33:16Z }
 ---
 
 > [!NOTE]

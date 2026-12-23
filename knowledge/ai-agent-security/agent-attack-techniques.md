@@ -2,9 +2,9 @@
 type: Definition
 title: "Attacks on AI agents — the MITRE ATLAS agent techniques"
 description: "How an attacker who reaches an AI agent turns it into an insider — discovering its tools, invoking them, poisoning its memory and retrieval data, harvesting credentials from its configuration, and exfiltrating or destroying data through its tools — as described by MITRE ATLAS, with OWASP's mailbox example."
-status: draft
+status: stable
 order: 1502
-generated: { by: "claude-opus/5.5", at: 2026-12-23T10:11:43Z }
+generated: { by: "claude-opus/5.5", at: 2026-12-23T10:19:32Z }
 sources:
   - id: atlas-agent
     title: "MITRE ATLAS — agent techniques AML.T0053, T0080, T0083, T0084, T0086, T0098, T0099, T0101"
@@ -24,6 +24,7 @@ sources:
 ksor:
   audience: [public]
   owner: human:naveed
+  approval: { by: "human:naveed", at: 2026-12-23T10:33:16Z }
 ---
 
 > [!NOTE]

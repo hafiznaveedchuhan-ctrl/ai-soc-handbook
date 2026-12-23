@@ -2,9 +2,9 @@
 type: Definition
 title: "AI agent supply chain — poisoned tools, models and packages"
 description: "How the parts an AI agent is built from — MCP servers and other tools, models, adapters, datasets and packages — are compromised, including poisoned tools, rug pulls and reputation inflation, with the OWASP LLM03 risks and real cases, and the controls that answer them: provenance, pinning, signing, SBOM and AI BOM, scanning, isolation and inventory."
-status: draft
+status: stable
 order: 1505
-generated: { by: "claude-opus/5.5", at: 2026-12-23T10:11:43Z }
+generated: { by: "claude-opus/5.5", at: 2026-12-23T10:19:32Z }
 sources:
   - id: atlas-supply
     title: "MITRE ATLAS — AML.T0010 AI Supply Chain Compromise (incl. .005 AI Agent Tool), T0011, T0058, T0104, T0109, T0110, T0111"
@@ -24,6 +24,7 @@ sources:
 ksor:
   audience: [public]
   owner: human:naveed
+  approval: { by: "human:naveed", at: 2026-12-23T10:33:16Z }
 ---
 
 > [!NOTE]

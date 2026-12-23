@@ -1,15 +1,15 @@
 {
   "format": 1,
-  "build_id": "sha256:563d49724aadbcef57867c388f2e938fac1ddae6dbd99c94ed530bc141047eed",
+  "build_id": "sha256:232c18df939b823528cb69cb3a9bd3a923096e2b6f421bbad91d27dd43e9f90e",
   "ksor_version": "0.0.61",
   "okf": {
     "version": "0.2",
     "commit": "ad30107c31c06aec8a7d5636e0d1058118604e6f",
     "spec_sha256": "26aa5da029278939f914e578107242d9607d4f2dc5fe153272b82f9ed1030101"
   },
-  "source_commit": "01acbf6e315a77915f0312ff0be3abf594395590",
+  "source_commit": "7c5bd544776ff3f41f9d987a7b8ea6c029b781c7",
   "dirty": true,
-  "as_of": "2026-12-23T10:17:47.275Z",
+  "as_of": "2026-12-23T10:37:27.408Z",
   "drafts": "hidden",
   "instance_sha256": "f8bd65ce88186ffed04d604857a1fd2b487cfea6740548aaf4b07c6d0e0d53ae",
   "policy_sha256": "3f87e224caee77e6d0c4efb564faf933e5386959ade9f08db7b5cb615ebefebd",
@@ -27,66 +27,80 @@
   "documents": [
     {
       "path": "ai-agent-security/agent-attack-techniques.md",
-      "sha256": "606f3e6193af3fef5233dfcb5dd61934bc0fbf2c656363cf0ec97f9a30e82274",
-      "status": "draft",
+      "sha256": "e400d75f814b7679e669bfd539097c9461ad03ac858ce89b9bf0823a298fc7c3",
+      "status": "stable",
       "audience": [
         "public"
       ],
-      "admitted": []
+      "admitted": [
+        "public"
+      ]
     },
     {
       "path": "ai-agent-security/agent-supply-chain.md",
-      "sha256": "4b565808e81e9c92af1cd47f381f06286261e1e4d5b534e55610a1928dac8343",
-      "status": "draft",
+      "sha256": "d12759d41b34644d7832c94c42d6ba1962124846026ed6fa5930b999a8dff38c",
+      "status": "stable",
       "audience": [
         "public"
       ],
-      "admitted": []
+      "admitted": [
+        "public"
+      ]
     },
     {
       "path": "ai-agent-security/ai-agents-in-the-soc.md",
-      "sha256": "5efff092045806771f04243524d06d3dfe0ff387a9fde428c2ec6fe1b4988995",
-      "status": "draft",
+      "sha256": "433a3689d5273825372c52b9813287a9f07dae58750f95b6f0690554a40a6a39",
+      "status": "stable",
       "audience": [
         "public"
       ],
-      "admitted": []
+      "admitted": [
+        "public"
+      ]
     },
     {
       "path": "ai-agent-security/defending-ai-agents.md",
-      "sha256": "f34a04c0a4612f24920b8e11cc268b50ecb8995a6d0a20ba85ce2a962aa02f38",
-      "status": "draft",
+      "sha256": "ea630f6fab908a61ade519b1eb2a8628626cb42a5f95873977cf1eba87e174a5",
+      "status": "stable",
       "audience": [
         "public"
       ],
-      "admitted": []
+      "admitted": [
+        "public"
+      ]
     },
     {
       "path": "ai-agent-security/mcp-security.md",
-      "sha256": "f7cacaed6d80661542b2f76c9c01206569ae86d2d73eb43fd90ebabb00dd4ca4",
-      "status": "draft",
+      "sha256": "d39a890e86a963dabeb187e515e5e2a29d560c86cf614ba716864eb49b619bb0",
+      "status": "stable",
       "audience": [
         "public"
       ],
-      "admitted": []
+      "admitted": [
+        "public"
+      ]
     },
     {
       "path": "ai-agent-security/overview.md",
-      "sha256": "3e80195edc210a126a1f3400dd170afafd072fa5feaf70873cff54aee524372c",
-      "status": "draft",
+      "sha256": "97c6f739d475fa58cff2cdcdb17a4bd5673f39bbf99bd7622220d7ca0b9bb677",
+      "status": "stable",
       "audience": [
         "public"
       ],
-      "admitted": []
+      "admitted": [
+        "public"
+      ]
     },
     {
       "path": "ai-agent-security/prompt-injection.md",
-      "sha256": "9e11f580656e0e504b8b8288165080e0666b1a15ae29264bd5a4cca54deaebc8",
-      "status": "draft",
+      "sha256": "ccf84f76dc80c30943d0ee23034f52c14f66249379f8b1916a99271a4b8ad3f9",
+      "status": "stable",
       "audience": [
         "public"
       ],
-      "admitted": []
+      "admitted": [
+        "public"
+      ]
     },
     {
       "path": "enrichment/ip-reputation-policy.md",
@@ -2632,8 +2646,8 @@
   "bundles": [
     {
       "viewer": "public",
-      "sha256": "e39106fb83f260b26ad040ab0b9187efc620339d59c9273deca1a43d53bebc7e",
-      "files": 386
+      "sha256": "515eca51025dd5886a0ee192432cf6b4f71f5d48b1fc5bf4afb74cf8841baa3d",
+      "files": 394
     }
   ]
 }

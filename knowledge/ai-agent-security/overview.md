@@ -2,9 +2,9 @@
 type: Document
 title: "AI agent security — overview"
 description: "Why AI agents are a new attack surface for a SOC, the four areas this folder covers (break, defend, agents for security, agent supply chain and MCP), and the two public catalogues the pages are built on — the OWASP Top 10 for LLM Applications 2025 and MITRE ATLAS."
-status: draft
+status: stable
 order: 1500
-generated: { by: "claude-opus/5.5", at: 2026-12-23T10:11:43Z }
+generated: { by: "claude-opus/5.5", at: 2026-12-23T10:19:32Z }
 sources:
   - id: owasp-llm01
     title: "OWASP Top 10 for LLM Applications 2025 — LLM01 Prompt Injection"
@@ -24,6 +24,7 @@ sources:
 ksor:
   audience: [public]
   owner: human:naveed
+  approval: { by: "human:naveed", at: 2026-12-23T10:33:16Z }
 ---
 
 > [!NOTE]
